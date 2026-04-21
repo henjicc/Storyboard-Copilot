@@ -320,7 +320,7 @@ const FrameCard = memo(
     }, [frame.imageUrl, frame.previewImageUrl, zoom]);
     const viewerSource = useMemo(() => {
       const picked = frame.imageUrl || frame.previewImageUrl;
-      return picked ? resolveImageDisplayUrl(picked) : null;
+      return picked ?? null;
     }, [frame.imageUrl, frame.previewImageUrl]);
 
     const dragging = draggedFrameId === frame.id;
@@ -534,13 +534,13 @@ export const StoryboardNode = memo(({ id, data, selected, width, height }: Story
       orderedFrames
         .map((frame) => {
           const source = frame.imageUrl || frame.previewImageUrl;
-          return source ? resolveImageDisplayUrl(source) : null;
+          return source ?? null;
         })
         .filter((item): item is string => Boolean(item)),
     [orderedFrames]
   );
   const incomingImageViewerList = useMemo(
-    () => incomingImageItems.map((item) => resolveImageDisplayUrl(item.imageUrl)),
+    () => incomingImageItems.map((item) => item.imageUrl),
     [incomingImageItems]
   );
 
@@ -1095,13 +1095,13 @@ export const StoryboardNode = memo(({ id, data, selected, width, height }: Story
                     }}
                     title={item.label}
                   >
-                    <CanvasNodeImage
-                      src={item.displayUrl}
-                      alt={item.label}
-                      viewerSourceUrl={resolveImageDisplayUrl(item.imageUrl)}
-                      viewerImageList={incomingImageViewerList}
-                      className="h-8 w-8 rounded object-cover"
-                      draggable={false}
+                      <CanvasNodeImage
+                        src={item.displayUrl}
+                        alt={item.label}
+                        viewerSourceUrl={item.imageUrl}
+                        viewerImageList={incomingImageViewerList}
+                        className="h-8 w-8 rounded object-cover"
+                        draggable={false}
                     />
                     <span className="truncate">{item.label}</span>
                   </button>

@@ -59,6 +59,17 @@ export interface PrepareNodeImageSourceResult {
   aspectRatio: string;
 }
 
+export interface ImageInfoResult {
+  source: string;
+  fileName: string | null;
+  extension: string;
+  width: number;
+  height: number;
+  fileSizeBytes: number;
+  createdAt: number | null;
+  modifiedAt: number | null;
+}
+
 export interface CropImageSourcePayload {
   source: string;
   aspectRatio?: string;
@@ -120,6 +131,10 @@ export async function prepareNodeImageBinary(
     extension,
     maxPreviewDimension,
   });
+}
+
+export async function readImageInfo(source: string): Promise<ImageInfoResult> {
+  return await invoke('read_image_info', { source });
 }
 
 export async function cropImageSource(

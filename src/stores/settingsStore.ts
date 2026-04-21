@@ -37,6 +37,8 @@ interface SettingsState {
   canvasEdgeRoutingMode: CanvasEdgeRoutingMode;
   autoCheckAppUpdateOnLaunch: boolean;
   enableUpdateDialog: boolean;
+  enableImageViewerInfoPanel: boolean;
+  imageViewerInfoPanelCollapsed: boolean;
   setProviderApiKey: (providerId: string, key: string) => void;
   setGrsaiNanoBananaProModel: (model: string) => void;
   setHideProviderGuidePopover: (hide: boolean) => void;
@@ -59,6 +61,8 @@ interface SettingsState {
   setCanvasEdgeRoutingMode: (mode: CanvasEdgeRoutingMode) => void;
   setAutoCheckAppUpdateOnLaunch: (enabled: boolean) => void;
   setEnableUpdateDialog: (enabled: boolean) => void;
+  setEnableImageViewerInfoPanel: (enabled: boolean) => void;
+  setImageViewerInfoPanelCollapsed: (collapsed: boolean) => void;
 }
 
 const HEX_COLOR_PATTERN = /^#?[0-9a-fA-F]{6}$/;
@@ -184,6 +188,8 @@ export const useSettingsStore = create<SettingsState>()(
       canvasEdgeRoutingMode: 'spline',
       autoCheckAppUpdateOnLaunch: true,
       enableUpdateDialog: true,
+      enableImageViewerInfoPanel: true,
+      imageViewerInfoPanelCollapsed: false,
       setProviderApiKey: (providerId, key) =>
         set((state) => ({
           apiKeys: {
@@ -233,10 +239,13 @@ export const useSettingsStore = create<SettingsState>()(
         set({ canvasEdgeRoutingMode: normalizeCanvasEdgeRoutingMode(canvasEdgeRoutingMode) }),
       setAutoCheckAppUpdateOnLaunch: (enabled) => set({ autoCheckAppUpdateOnLaunch: enabled }),
       setEnableUpdateDialog: (enabled) => set({ enableUpdateDialog: enabled }),
+      setEnableImageViewerInfoPanel: (enabled) => set({ enableImageViewerInfoPanel: enabled }),
+      setImageViewerInfoPanelCollapsed: (collapsed) =>
+        set({ imageViewerInfoPanelCollapsed: collapsed }),
     }),
     {
       name: 'settings-storage',
-      version: 10,
+      version: 11,
       onRehydrateStorage: () => {
         return (_state, error) => {
           if (error) {
@@ -255,6 +264,8 @@ export const useSettingsStore = create<SettingsState>()(
           canvasEdgeRoutingMode?: CanvasEdgeRoutingMode | string;
           autoCheckAppUpdateOnLaunch?: boolean;
           enableUpdateDialog?: boolean;
+          enableImageViewerInfoPanel?: boolean;
+          imageViewerInfoPanelCollapsed?: boolean;
           enableStoryboardGenGridPreviewShortcut?: boolean;
           showStoryboardGenAdvancedRatioControls?: boolean;
           storyboardGenAutoInferEmptyFrame?: boolean;
@@ -281,6 +292,8 @@ export const useSettingsStore = create<SettingsState>()(
             canvasEdgeRoutingMode: normalizeCanvasEdgeRoutingMode(state.canvasEdgeRoutingMode),
             autoCheckAppUpdateOnLaunch: state.autoCheckAppUpdateOnLaunch ?? true,
             enableUpdateDialog: state.enableUpdateDialog ?? true,
+            enableImageViewerInfoPanel: state.enableImageViewerInfoPanel ?? true,
+            imageViewerInfoPanelCollapsed: state.imageViewerInfoPanelCollapsed ?? false,
             enableStoryboardGenGridPreviewShortcut:
               state.enableStoryboardGenGridPreviewShortcut ?? false,
             showStoryboardGenAdvancedRatioControls:
@@ -308,6 +321,8 @@ export const useSettingsStore = create<SettingsState>()(
           canvasEdgeRoutingMode: normalizeCanvasEdgeRoutingMode(state.canvasEdgeRoutingMode),
           autoCheckAppUpdateOnLaunch: state.autoCheckAppUpdateOnLaunch ?? true,
           enableUpdateDialog: state.enableUpdateDialog ?? true,
+          enableImageViewerInfoPanel: state.enableImageViewerInfoPanel ?? true,
+          imageViewerInfoPanelCollapsed: state.imageViewerInfoPanelCollapsed ?? false,
           enableStoryboardGenGridPreviewShortcut:
             state.enableStoryboardGenGridPreviewShortcut ?? false,
           showStoryboardGenAdvancedRatioControls:

@@ -146,7 +146,16 @@
     "imageAlt": "Image",
     "prev": "Previous",
     "next": "Next",
-    "reset": "Reset View"
+    "reset": "Reset View",
+    "toggleInfo": "Toggle image info",
+    "infoLoading": "Loading image information...",
+    "infoUnavailable": "Image information is unavailable for this source.",
+    "resolution": "Resolution",
+    "fileSize": "File size",
+    "aspectRatio": "Aspect ratio",
+    "createdAt": "Created",
+    "modifiedAt": "Modified",
+    "unknown": "Unknown"
   },
   "split": {
     "title": "Split Storyboard",
@@ -269,6 +278,8 @@
     "showStoryboardGenAdvancedRatioControlsDesc": "When enabled, show cell/overall ratio info and the Overall/Cell mode switch. When disabled, storyboard generation uses cell-ratio mode by default.",
     "storyboardGenAutoInferEmptyFrame": "Auto infer empty frames",
     "storyboardGenAutoInferEmptyFrameDesc": "When enabled, empty storyboard cells automatically append \"依据之前的内容进行推测\" during generation prompt construction.",
+    "enableImageViewerInfoPanel": "Enable image viewer info panel",
+    "enableImageViewerInfoPanelDesc": "When enabled, double-click image preview can show common properties like resolution, file size, and timestamps in the top-left corner.",
     "showNodePrice": "Show node price in the header",
     "showNodePriceDesc": "Continuously estimate the current run cost from the selected model, resolution, and extra options.",
     "priceDisplayCurrencyMode": "Display currency",

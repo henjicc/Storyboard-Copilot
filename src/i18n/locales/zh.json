@@ -146,7 +146,16 @@
     "imageAlt": "图片",
     "prev": "上一张",
     "next": "下一张",
-    "reset": "重置视图"
+    "reset": "重置视图",
+    "toggleInfo": "展开或折叠图片信息",
+    "infoLoading": "正在读取图片信息...",
+    "infoUnavailable": "暂时无法读取这张图片的信息。",
+    "resolution": "分辨率",
+    "fileSize": "文件大小",
+    "aspectRatio": "宽高比",
+    "createdAt": "创建时间",
+    "modifiedAt": "修改时间",
+    "unknown": "未知"
   },
   "split": {
     "title": "切割",
@@ -269,6 +278,8 @@
     "showStoryboardGenAdvancedRatioControlsDesc": "启用后显示单格/整体比例信息和“整体比/单格比”切换；关闭时默认按单格比逻辑运行。",
     "storyboardGenAutoInferEmptyFrame": "空分镜自动推测",
     "storyboardGenAutoInferEmptyFrameDesc": "启用后，分镜生成时如果某个格子没有填写内容，会自动追加“依据之前的内容进行推测”。",
+    "enableImageViewerInfoPanel": "启用大图预览信息面板",
+    "enableImageViewerInfoPanelDesc": "启用后，双击查看大图时可在左上角展开图片的分辨率、文件大小、创建时间等常见属性。",
     "showNodePrice": "在节点右上角显示价格",
     "showNodePriceDesc": "实时根据当前模型、分辨率和附加参数显示本次运行的预计消费。",
     "priceDisplayCurrencyMode": "价格显示币种",

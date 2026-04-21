@@ -112,6 +112,7 @@ export function SettingsDialog({
     canvasEdgeRoutingMode,
     autoCheckAppUpdateOnLaunch,
     enableUpdateDialog,
+    enableImageViewerInfoPanel,
     setProviderApiKey,
     setGrsaiNanoBananaProModel,
     setDownloadPresetPaths,
@@ -133,6 +134,7 @@ export function SettingsDialog({
     setCanvasEdgeRoutingMode,
     setAutoCheckAppUpdateOnLaunch,
     setEnableUpdateDialog,
+    setEnableImageViewerInfoPanel,
   } = useSettingsStore();
   const providers = useMemo(() => {
     const providerOrder = ['zhenzhen', 'kie', 'ppio', 'fal', 'grsai'];
@@ -185,6 +187,9 @@ export function SettingsDialog({
     autoCheckAppUpdateOnLaunch
   );
   const [localEnableUpdateDialog, setLocalEnableUpdateDialog] = useState(enableUpdateDialog);
+  const [localEnableImageViewerInfoPanel, setLocalEnableImageViewerInfoPanel] = useState(
+    enableImageViewerInfoPanel
+  );
   const [checkUpdateStatus, setCheckUpdateStatus] = useState<'' | 'checking' | 'has-update' | 'up-to-date' | 'failed'>('');
   const [revealedApiKeys, setRevealedApiKeys] = useState<Record<string, boolean>>({});
   const { shouldRender, isVisible } = useDialogTransition(isOpen, UI_DIALOG_TRANSITION_MS);
@@ -234,6 +239,7 @@ export function SettingsDialog({
     setLocalCanvasEdgeRoutingMode(canvasEdgeRoutingMode);
     setLocalAutoCheckAppUpdateOnLaunch(autoCheckAppUpdateOnLaunch);
     setLocalEnableUpdateDialog(enableUpdateDialog);
+    setLocalEnableImageViewerInfoPanel(enableImageViewerInfoPanel);
     setCheckUpdateStatus('');
     setRevealedApiKeys({});
     setLocalDownloadPathInput('');
@@ -273,6 +279,7 @@ export function SettingsDialog({
     setCanvasEdgeRoutingMode(localCanvasEdgeRoutingMode);
     setAutoCheckAppUpdateOnLaunch(localAutoCheckAppUpdateOnLaunch);
     setEnableUpdateDialog(localEnableUpdateDialog);
+    setEnableImageViewerInfoPanel(localEnableImageViewerInfoPanel);
     onClose();
   }, [
     localApiKeys,
@@ -296,6 +303,7 @@ export function SettingsDialog({
     localCanvasEdgeRoutingMode,
     localAutoCheckAppUpdateOnLaunch,
     localEnableUpdateDialog,
+    localEnableImageViewerInfoPanel,
     providers,
     setProviderApiKey,
     setGrsaiNanoBananaProModel,
@@ -318,6 +326,7 @@ export function SettingsDialog({
     setCanvasEdgeRoutingMode,
     setAutoCheckAppUpdateOnLaunch,
     setEnableUpdateDialog,
+    setEnableImageViewerInfoPanel,
     onClose,
   ]);
 
@@ -1003,6 +1012,13 @@ export function SettingsDialog({
                     onCheckedChange={setLocalStoryboardGenAutoInferEmptyFrame}
                     title={t('settings.storyboardGenAutoInferEmptyFrame')}
                     description={t('settings.storyboardGenAutoInferEmptyFrameDesc')}
+                  />
+
+                  <SettingsCheckboxCard
+                    checked={localEnableImageViewerInfoPanel}
+                    onCheckedChange={setLocalEnableImageViewerInfoPanel}
+                    title={t('settings.enableImageViewerInfoPanel')}
+                    description={t('settings.enableImageViewerInfoPanelDesc')}
                   />
                 </div>
 
