@@ -63,14 +63,6 @@ Windows 用户如果在启动时遇到了报错，请尝试安装 [WebView2 运�
 npm install
 ```
 
-仅前端开发：
-
-```bash
-npm run dev
-```
-
-Tauri 联调（推荐）：
-
 ```bash
 npm run tauri dev
 ```

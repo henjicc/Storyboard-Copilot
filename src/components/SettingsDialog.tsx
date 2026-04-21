@@ -36,6 +36,7 @@ const PROVIDER_REGISTER_URLS: Record<string, string> = {
   grsai: 'https://grsai.com',
   kie: 'https://kie.ai?ref=eef20ef0b0595cad227d45b29c635f6c',
   fal: 'https://fal.ai',
+  zhenzhen: 'https://ai.t8star.cn/register?aff=1JDz127402',
 };
 
 const PROVIDER_GET_KEY_URLS: Record<string, string> = {
@@ -43,6 +44,7 @@ const PROVIDER_GET_KEY_URLS: Record<string, string> = {
   grsai: 'https://grsai.com/zh/dashboard/api-keys',
   kie: 'https://kie.ai/api-key',
   fal: 'https://fal.ai/dashboard/keys',
+  zhenzhen: 'https://ai.t8star.cn/token',
 };
 
 function SettingsCheckboxCard({
@@ -133,7 +135,7 @@ export function SettingsDialog({
     setEnableUpdateDialog,
   } = useSettingsStore();
   const providers = useMemo(() => {
-    const providerOrder = ['kie', 'ppio', 'fal', 'grsai'];
+    const providerOrder = ['zhenzhen', 'kie', 'ppio', 'fal', 'grsai'];
     const providerIndex = new Map(providerOrder.map((id, index) => [id, index]));
     return listModelProviders().slice().sort((left, right) => {
       const leftIndex = providerIndex.get(left.id) ?? Number.MAX_SAFE_INTEGER;
@@ -511,8 +513,13 @@ export function SettingsDialog({
                       <div key={provider.id} className="rounded-lg border border-border-dark bg-bg-dark p-4">
                         <div className="mb-3">
                           <h3 className="text-sm font-medium text-text-dark">{displayName}</h3>
+                          {provider.id === 'zhenzhen' && (
+                            <p className="mt-1 text-xs text-text-muted">
+                              {t('settings.zhenzhenProviderDesc')}
+                            </p>
+                          )}
                           {PROVIDER_REGISTER_URLS[provider.id] && PROVIDER_GET_KEY_URLS[provider.id] ? (
-                            <p className="text-xs text-text-muted">
+                            <p className="mt-1 text-xs text-text-muted">
                               {t('settings.providerApiKeyGuidePrefix')}{' '}
                               <a
                                 href={PROVIDER_REGISTER_URLS[provider.id]}

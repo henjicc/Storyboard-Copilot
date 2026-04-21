@@ -164,7 +164,7 @@ export const ModelParamsControls = memo(({
   providerOptionClassName = DEFAULT_PROVIDER_OPTION_CLASS_NAME,
   modelOptionClassName = DEFAULT_MODEL_OPTION_CLASS_NAME,
 }: ModelParamsControlsProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const modelTriggerRef = useRef<HTMLDivElement>(null);
   const paramsTriggerRef = useRef<HTMLDivElement>(null);
@@ -193,9 +193,11 @@ export const ModelParamsControls = memo(({
     () => selectedModel.displayName.replace(/\s*\([^)]*\)\s*$/u, '').trim() || selectedModel.displayName,
     [selectedModel.displayName]
   );
-  const selectedProviderName = selectedProvider.label || selectedProvider.name;
+  const selectedProviderName = i18n.language.startsWith('zh')
+    ? (selectedProvider.label || selectedProvider.name)
+    : selectedProvider.name;
   const providerOptions = useMemo(() => {
-    const providerOrder = ['kie', 'ppio', 'fal', 'grsai'];
+    const providerOrder = ['zhenzhen', 'kie', 'ppio', 'fal', 'grsai'];
     const providerIndex = new Map(providerOrder.map((id, index) => [id, index]));
     const uniqueProviderIds = Array.from(new Set(imageModels.map((model) => model.providerId)));
     return uniqueProviderIds
@@ -486,7 +488,11 @@ export const ModelParamsControls = memo(({
                           const providerApiKey = (apiKeys[provider.id] ?? '').trim();
                           if (!providerApiKey) {
                             setOpenPanel(null);
-                            setMissingKeyProviderName(provider.label || provider.name);
+                            setMissingKeyProviderName(
+                              i18n.language.startsWith('zh')
+                                ? (provider.label || provider.name)
+                                : provider.name
+                            );
                             return;
                           }
                           if (provider.id !== panelProviderId) {
@@ -498,7 +504,9 @@ export const ModelParamsControls = memo(({
                           setPanelProviderId(provider.id);
                         }}
                       >
-                        {provider.label || provider.name}
+                        {i18n.language.startsWith('zh')
+                          ? (provider.label || provider.name)
+                          : provider.name}
                       </button>
                     );
                   })}

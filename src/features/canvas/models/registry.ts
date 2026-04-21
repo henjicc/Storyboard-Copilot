@@ -36,6 +36,7 @@ export const DEFAULT_IMAGE_MODEL_ID = 'kie/nano-banana-2';
 const imageModelAliasMap = new Map<string, string>([
   ['gemini-3.1-flash', 'ppio/gemini-3.1-flash'],
   ['gemini-3.1-flash-edit', 'ppio/gemini-3.1-flash'],
+  ['gpt-image-2', 'zhenzhen/gpt-image-2'],
 ]);
 
 export function listImageModels(): ImageModelDefinition[] {

@@ -196,6 +196,7 @@
     "pricing": "价格",
     "pricingDesc": "管理节点价格展示、汇率换算和积分套餐估算。",
     "providerGuideText": "不同供应商在模型能力、队列速度、稳定性和价格上可能有差异。建议按当前任务场景切换供应商，并优先使用对应官方文档中的推荐参数。",
+    "zhenzhenProviderDesc": "该供应商节点显示的价格为默认分组的价格，不同分组价格可能不同。",
     "doNotShowAgain": "不再显示",
     "appearance": "外观",
     "appearanceDesc": "自定义应用外观",

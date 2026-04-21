@@ -196,6 +196,7 @@
     "pricing": "Pricing",
     "pricingDesc": "Manage node price display, exchange rate conversion, and credit-pack estimates.",
     "providerGuideText": "Different providers vary in model capability, queue speed, stability, and pricing. Switch providers based on your task, and follow each provider's recommended parameters.",
+    "zhenzhenProviderDesc": "Overall, this is the most recommended provider. Its pricing and stability are both very good.",
     "doNotShowAgain": "Do not show again",
     "appearance": "Appearance",
     "appearanceDesc": "Customize app appearance",

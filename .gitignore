@@ -22,7 +22,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-ComfyUI/
-ComfyUI_frontend/
-Henji-AI/
