@@ -316,6 +316,9 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
 
   const requestResolution = selectedModel.resolveRequest({
     referenceImageCount: incomingImages.length,
+    resolution: selectedResolution.value,
+    aspectRatio: selectedAspectRatio.value,
+    extraParams: effectiveExtraParams,
   });
   const showWebSearchToggle =
     selectedModel.id === FAL_NANO_BANANA_2_MODEL_ID ||
@@ -517,10 +520,18 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
         }
       }
 
+      const resolvedRequest = selectedModel.resolveRequest({
+        referenceImageCount: incomingImages.length,
+        resolution: selectedResolution.value,
+        aspectRatio: resolvedRequestAspectRatio,
+        extraParams: effectiveExtraParams,
+      });
+      const requestSize = resolvedRequest.requestSize ?? selectedResolution.value;
+
       const jobId = await canvasAiGateway.submitGenerateImageJob({
         prompt,
-        model: requestResolution.requestModel,
-        size: selectedResolution.value,
+        model: resolvedRequest.requestModel,
+        size: requestSize,
         aspectRatio: resolvedRequestAspectRatio,
         referenceImages: incomingImages,
         extraParams: effectiveExtraParams,
@@ -528,8 +539,8 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
       const generationDebugContext: GenerationDebugContext = {
         sourceType: 'imageEdit',
         providerId: selectedModel.providerId,
-        requestModel: requestResolution.requestModel,
-        requestSize: selectedResolution.value,
+        requestModel: resolvedRequest.requestModel,
+        requestSize: requestSize,
         requestAspectRatio: resolvedRequestAspectRatio,
         prompt,
         extraParams: effectiveExtraParams,
@@ -554,7 +565,7 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
         sourceType: 'imageEdit',
         providerId: selectedModel.providerId,
         requestModel: requestResolution.requestModel,
-        requestSize: selectedResolution.value,
+        requestSize: requestResolution.requestSize ?? selectedResolution.value,
         requestAspectRatio: selectedAspectRatio.value,
         prompt,
         extraParams: effectiveExtraParams,

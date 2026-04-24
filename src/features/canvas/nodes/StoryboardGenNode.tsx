@@ -454,17 +454,37 @@ function toCssAspectRatio(aspectRatio: string): string {
   return `${width} / ${height}`;
 }
 
-/**
- * 将 ImageSize 解析为像素宽度
- */
-function resolveSizeToPixels(size: string): number {
+function resolveCanvasSizeFromResolution(
+  aspectRatio: string,
+  resolution: string
+): { width: number; height: number } {
+  const normalizedResolution = resolution.trim().toLowerCase();
+  const exactSizeMatch = normalizedResolution.match(/^(\d+)\s*x\s*(\d+)$/);
+  if (exactSizeMatch) {
+    const width = Number(exactSizeMatch[1]);
+    const height = Number(exactSizeMatch[2]);
+    if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) {
+      return { width, height };
+    }
+  }
+
   const sizeMap: Record<string, number> = {
-    '0.5K': 512,
-    '1K': 1024,
-    '2K': 2048,
-    '4K': 4096,
+    '0.5k': 512,
+    '1k': 1024,
+    '2k': 2048,
+    '4k': 4096,
   };
-  return sizeMap[size] ?? 1024;
+  const canvasWidth = sizeMap[normalizedResolution] ?? 1024;
+  const [ratioW = '16', ratioH = '9'] = aspectRatio.split(':');
+  const ratioWNum = parseFloat(ratioW);
+  const ratioHNum = parseFloat(ratioH);
+  const safeRatioW = Number.isFinite(ratioWNum) && ratioWNum > 0 ? ratioWNum : 16;
+  const safeRatioH = Number.isFinite(ratioHNum) && ratioHNum > 0 ? ratioHNum : 9;
+
+  return {
+    width: canvasWidth,
+    height: Math.max(1, Math.round(canvasWidth * (safeRatioH / safeRatioW))),
+  };
 }
 
 /**
@@ -479,17 +499,10 @@ function generateGridImageDataUrl(
   resolution: string,
   lineThicknessPercent: number = GRID_LINE_THICKNESS_PERCENT
 ): string {
-  const [ratioW = '16', ratioH = '9'] = aspectRatio.split(':');
-  const ratioWNum = parseFloat(ratioW);
-  const ratioHNum = parseFloat(ratioH);
-
-  // 根据分辨率计算画布的总像素尺寸
-  const totalPixels = resolveSizeToPixels(resolution);
-
-  // 根据比例计算画布的实际宽高
-  // 宽度 = 总像素，高度根据比例计算
-  const canvasWidth = totalPixels;
-  const canvasHeight = Math.round(totalPixels * (ratioHNum / ratioWNum));
+  const { width: canvasWidth, height: canvasHeight } = resolveCanvasSizeFromResolution(
+    aspectRatio,
+    resolution
+  );
   const thickness = Math.max(
     1,
     Math.round((Math.min(canvasWidth, canvasHeight) * lineThicknessPercent) / 100)
@@ -720,6 +733,9 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
 
   const requestResolution = selectedModel.resolveRequest({
     referenceImageCount: incomingImages.length,
+    resolution: selectedResolution.value,
+    aspectRatio: selectedAspectRatio.value,
+    extraParams: effectiveExtraParams,
   });
   const showWebSearchToggle =
     selectedModel.id === FAL_NANO_BANANA_2_MODEL_ID ||
@@ -1017,13 +1033,20 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
     const safeRows = Math.max(1, nodeData.gridRows);
     const safeCols = Math.max(1, nodeData.gridCols);
     const resolvedRequestAspectRatio = await resolveEffectiveRequestAspectRatio();
+    const resolvedRequest = selectedModel.resolveRequest({
+      referenceImageCount: incomingImages.length + 1,
+      resolution: selectedResolution.value,
+      aspectRatio: resolvedRequestAspectRatio,
+      extraParams: effectiveExtraParams,
+    });
+    const requestSize = resolvedRequest.requestSize ?? selectedResolution.value;
 
     if (previewGridOnly) {
       const gridImageDataUrl = generateGridImageDataUrl(
         resolvedRequestAspectRatio,
         safeRows,
         safeCols,
-        selectedResolution.value
+        requestSize
       );
       const newNodePosition = findNodePosition(
         id,
@@ -1106,7 +1129,7 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
         resolvedRequestAspectRatio,
         safeRows,
         safeCols,
-        selectedResolution.value
+        requestSize
       );
 
       // 将网格图片作为最后一张参考图片
@@ -1121,8 +1144,8 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
 
       const jobId = await canvasAiGateway.submitGenerateImageJob({
         prompt,
-        model: requestResolution.requestModel,
-        size: selectedResolution.value,
+        model: resolvedRequest.requestModel,
+        size: requestSize,
         aspectRatio: resolvedRequestAspectRatio,
         referenceImages: allReferenceImages,
         extraParams: effectiveExtraParams,
@@ -1130,8 +1153,8 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
       const generationDebugContext: GenerationDebugContext = {
         sourceType: 'storyboardGen',
         providerId: selectedModel.providerId,
-        requestModel: requestResolution.requestModel,
-        requestSize: selectedResolution.value,
+        requestModel: resolvedRequest.requestModel,
+        requestSize: requestSize,
         requestAspectRatio: resolvedRequestAspectRatio,
         prompt,
         extraParams: effectiveExtraParams,
@@ -1161,7 +1184,7 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
         sourceType: 'storyboardGen',
         providerId: selectedModel.providerId,
         requestModel: requestResolution.requestModel,
-        requestSize: selectedResolution.value,
+        requestSize: requestResolution.requestSize ?? selectedResolution.value,
         requestAspectRatio: resolvedRequestAspectRatio,
         prompt,
         extraParams: effectiveExtraParams,

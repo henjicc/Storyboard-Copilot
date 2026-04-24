@@ -30,7 +30,7 @@ export const IMAGE_ASPECT_RATIOS = [
   '21:9',
 ] as const;
 
-export type ImageSize = (typeof IMAGE_SIZES)[number];
+export type ImageSize = string;
 
 export interface NodeDisplayData {
   displayName?: string;

@@ -54,8 +54,14 @@ export interface ImageModelDefinition {
   extraParamsSchema?: ExtraParamDefinition[];
   defaultExtraParams?: Record<string, unknown>;
   pricing?: ModelPricingDefinition;
-  resolveRequest: (context: { referenceImageCount: number }) => {
+  resolveRequest: (context: {
+    referenceImageCount: number;
+    resolution?: string;
+    aspectRatio?: string;
+    extraParams?: Record<string, unknown>;
+  }) => {
     requestModel: string;
     modeLabel: string;
+    requestSize?: string;
   };
 }

@@ -244,12 +244,17 @@ export const ModelParamsControls = memo(({
   const inlineExtraParamSchema = useMemo(
     () =>
       extraParamSchema.filter(
-        (definition) => definition.key === 'thinking_level' && definition.type === 'enum'
+        (definition) =>
+          definition.type === 'enum' &&
+          (definition.key === 'thinking_level' || definition.key === 'quality')
       ),
     [extraParamSchema]
   );
   const panelExtraParamSchema = useMemo(
-    () => extraParamSchema.filter((definition) => definition.key !== 'thinking_level'),
+    () =>
+      extraParamSchema.filter(
+        (definition) => definition.key !== 'thinking_level' && definition.key !== 'quality'
+      ),
     [extraParamSchema]
   );
   const hasOtherParamsPanel = showWebSearchToggle || inlineExtraParamSchema.length > 0;

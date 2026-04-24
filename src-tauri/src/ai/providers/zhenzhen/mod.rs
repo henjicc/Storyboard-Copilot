@@ -20,7 +20,6 @@ const POLL_INTERVAL_MS: u64 = 2500;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ZhenzhenImagesModeStrategy {
-    GenerationsOnly,
     EditsWhenReferenceImages,
 }
 
@@ -36,6 +35,7 @@ struct ZhenzhenModelDescriptor {
     images_mode_strategy: ZhenzhenImagesModeStrategy,
     max_reference_images: usize,
     size_field_name: Option<&'static str>,
+    supports_aspect_ratio: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -51,18 +51,21 @@ const ZHENZHEN_MODELS: [ZhenzhenModelDescriptor; 3] = [
         images_mode_strategy: ZhenzhenImagesModeStrategy::EditsWhenReferenceImages,
         max_reference_images: 14,
         size_field_name: Some("image_size"),
+        supports_aspect_ratio: true,
     },
     ZhenzhenModelDescriptor {
         ui_model: "nano-banana-pro",
         images_mode_strategy: ZhenzhenImagesModeStrategy::EditsWhenReferenceImages,
         max_reference_images: 14,
         size_field_name: Some("image_size"),
+        supports_aspect_ratio: true,
     },
     ZhenzhenModelDescriptor {
         ui_model: "gpt-image-2",
-        images_mode_strategy: ZhenzhenImagesModeStrategy::GenerationsOnly,
+        images_mode_strategy: ZhenzhenImagesModeStrategy::EditsWhenReferenceImages,
         max_reference_images: 4,
         size_field_name: Some("size"),
+        supports_aspect_ratio: false,
     },
 ];
 
@@ -98,7 +101,6 @@ impl ZhenzhenProvider {
             .ok_or_else(|| AIError::ModelNotSupported(request.model.clone()))?;
 
         let images_mode = match descriptor.images_mode_strategy {
-            ZhenzhenImagesModeStrategy::GenerationsOnly => Some(ZhenzhenImagesMode::Generations),
             ZhenzhenImagesModeStrategy::EditsWhenReferenceImages => Some(
                 if request
                     .reference_images
@@ -224,14 +226,64 @@ impl ZhenzhenProvider {
             .filter(|seed| *seed > 0)
     }
 
+    fn is_reserved_extra_param_key(key: &str) -> bool {
+        matches!(key, "seed")
+    }
+
+    fn append_extra_params_to_json_body(
+        extra_params: &Option<std::collections::HashMap<String, Value>>,
+        body: &mut Map<String, Value>,
+    ) {
+        if let Some(params) = extra_params.as_ref() {
+            for (key, value) in params {
+                if Self::is_reserved_extra_param_key(key) {
+                    continue;
+                }
+                body.insert(key.clone(), value.clone());
+            }
+        }
+    }
+
+    fn json_value_to_form_text(value: &Value) -> Option<String> {
+        match value {
+            Value::Null => None,
+            Value::Bool(raw) => Some(raw.to_string()),
+            Value::Number(raw) => Some(raw.to_string()),
+            Value::String(raw) => Some(raw.clone()),
+            Value::Array(_) | Value::Object(_) => serde_json::to_string(value).ok(),
+        }
+    }
+
+    fn append_extra_params_to_form(
+        form: Form,
+        extra_params: &Option<std::collections::HashMap<String, Value>>,
+    ) -> Form {
+        let mut next_form = form;
+        if let Some(params) = extra_params.as_ref() {
+            for (key, value) in params {
+                if Self::is_reserved_extra_param_key(key) {
+                    continue;
+                }
+                if let Some(serialized) = Self::json_value_to_form_text(value) {
+                    next_form = next_form.text(key.clone(), serialized);
+                }
+            }
+        }
+        next_form
+    }
+
     fn append_common_image_api_fields(
         request: &GenerateRequest,
+        descriptor: &ZhenzhenModelDescriptor,
         body: &mut Map<String, Value>,
         size_field_name: Option<&str>,
     ) {
         body.insert("prompt".to_string(), json!(request.prompt));
-        body.insert("aspect_ratio".to_string(), json!(request.aspect_ratio));
         body.insert("response_format".to_string(), json!("url"));
+
+        if descriptor.supports_aspect_ratio {
+            body.insert("aspect_ratio".to_string(), json!(request.aspect_ratio));
+        }
 
         if let Some(field_name) = size_field_name {
             body.insert(field_name.to_string(), json!(request.size));
@@ -240,6 +292,31 @@ impl ZhenzhenProvider {
         if let Some(seed) = Self::extract_seed(&request.extra_params) {
             body.insert("seed".to_string(), json!(seed));
         }
+    }
+
+    fn append_common_image_form_fields(
+        request: &GenerateRequest,
+        descriptor: &ZhenzhenModelDescriptor,
+        form: Form,
+        size_field_name: Option<&str>,
+    ) -> Form {
+        let mut next_form = form
+            .text("prompt", request.prompt.clone())
+            .text("response_format", "url");
+
+        if descriptor.supports_aspect_ratio {
+            next_form = next_form.text("aspect_ratio", request.aspect_ratio.clone());
+        }
+
+        if let Some(field_name) = size_field_name {
+            next_form = next_form.text(field_name.to_string(), request.size.clone());
+        }
+
+        if let Some(seed) = Self::extract_seed(&request.extra_params) {
+            next_form = next_form.text("seed", seed.to_string());
+        }
+
+        next_form
     }
 
     async fn submit_images_generations(
@@ -251,7 +328,13 @@ impl ZhenzhenProvider {
         let endpoint = format!("{}{}", BASE_URL, GENERATIONS_PATH);
         let mut body = Map::new();
         body.insert("model".to_string(), json!(config.api_model));
-        Self::append_common_image_api_fields(request, &mut body, config.descriptor.size_field_name);
+        Self::append_common_image_api_fields(
+            request,
+            config.descriptor,
+            &mut body,
+            config.descriptor.size_field_name,
+        );
+        Self::append_extra_params_to_json_body(&request.extra_params, &mut body);
 
         if let Some(reference_images) = request.reference_images.as_ref().filter(|images| !images.is_empty()) {
             let encoded_images = reference_images
@@ -295,19 +378,14 @@ impl ZhenzhenProvider {
         config: ResolvedModelConfig,
     ) -> Result<Value, AIError> {
         let endpoint = format!("{}{}", BASE_URL, EDITS_PATH);
-        let mut form = Form::new()
-            .text("model", config.api_model.to_string())
-            .text("prompt", request.prompt.clone())
-            .text("aspect_ratio", request.aspect_ratio.clone())
-            .text("response_format", "url");
-
-        if let Some(field_name) = config.descriptor.size_field_name {
-            form = form.text(field_name.to_string(), request.size.clone());
-        }
-
-        if let Some(seed) = Self::extract_seed(&request.extra_params) {
-            form = form.text("seed", seed.to_string());
-        }
+        let mut form = Form::new().text("model", config.api_model.to_string());
+        form = Self::append_common_image_form_fields(
+            request,
+            config.descriptor,
+            form,
+            config.descriptor.size_field_name,
+        );
+        form = Self::append_extra_params_to_form(form, &request.extra_params);
 
         let reference_images = request
             .reference_images
