@@ -91,6 +91,8 @@ export function SettingsDialog({
   const { t, i18n } = useTranslation();
   const {
     apiKeys,
+    zhenzhenGptImage2ApiKeys,
+    zhenzhenGptImage21kUsesDefaultGroup,
     grsaiNanoBananaProModel,
     hideProviderGuidePopover,
     downloadPresetPaths,
@@ -114,6 +116,8 @@ export function SettingsDialog({
     enableUpdateDialog,
     enableImageViewerInfoPanel,
     setProviderApiKey,
+    setZhenzhenGptImage2ApiKey,
+    setZhenzhenGptImage21kUsesDefaultGroup,
     setGrsaiNanoBananaProModel,
     setDownloadPresetPaths,
     setUseUploadFilenameAsNodeTitle,
@@ -148,6 +152,11 @@ export function SettingsDialog({
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>(initialCategory);
   const [appVersion, setAppVersion] = useState<string>('');
   const [localApiKeys, setLocalApiKeys] = useState<Record<string, string>>(apiKeys);
+  const [localZhenzhenGptImage2ApiKeys, setLocalZhenzhenGptImage2ApiKeys] = useState(
+    zhenzhenGptImage2ApiKeys
+  );
+  const [localZhenzhenGptImage21kUsesDefaultGroup, setLocalZhenzhenGptImage21kUsesDefaultGroup] =
+    useState(zhenzhenGptImage21kUsesDefaultGroup);
   const [localGrsaiNanoBananaProModel, setLocalGrsaiNanoBananaProModel] = useState(
     grsaiNanoBananaProModel
   );
@@ -219,6 +228,8 @@ export function SettingsDialog({
       return;
     }
     setLocalApiKeys(apiKeys);
+    setLocalZhenzhenGptImage2ApiKeys(zhenzhenGptImage2ApiKeys);
+    setLocalZhenzhenGptImage21kUsesDefaultGroup(zhenzhenGptImage21kUsesDefaultGroup);
     setLocalDownloadPresetPaths(downloadPresetPaths);
     setLocalGrsaiNanoBananaProModel(grsaiNanoBananaProModel);
     setLocalUseUploadFilenameAsNodeTitle(useUploadFilenameAsNodeTitle);
@@ -245,6 +256,30 @@ export function SettingsDialog({
     setLocalDownloadPathInput('');
   }, [
     isOpen,
+    apiKeys,
+    zhenzhenGptImage2ApiKeys,
+    zhenzhenGptImage21kUsesDefaultGroup,
+    downloadPresetPaths,
+    grsaiNanoBananaProModel,
+    useUploadFilenameAsNodeTitle,
+    storyboardGenKeepStyleConsistent,
+    storyboardGenDisableTextInImage,
+    storyboardGenAutoInferEmptyFrame,
+    ignoreAtTagWhenCopyingAndGenerating,
+    enableStoryboardGenGridPreviewShortcut,
+    showStoryboardGenAdvancedRatioControls,
+    showNodePrice,
+    priceDisplayCurrencyMode,
+    usdToCnyRate,
+    preferDiscountedPrice,
+    grsaiCreditTierId,
+    uiRadiusPreset,
+    themeTonePreset,
+    accentColor,
+    canvasEdgeRoutingMode,
+    autoCheckAppUpdateOnLaunch,
+    enableUpdateDialog,
+    enableImageViewerInfoPanel,
   ]);
 
   useEffect(() => {
@@ -259,6 +294,13 @@ export function SettingsDialog({
     providers.forEach((provider) => {
       setProviderApiKey(provider.id, localApiKeys[provider.id] ?? '');
     });
+    setZhenzhenGptImage2ApiKey('default', localZhenzhenGptImage2ApiKeys.default);
+    setZhenzhenGptImage2ApiKey(
+      'openaiOfficialPremium',
+      localZhenzhenGptImage2ApiKeys.openaiOfficialPremium
+    );
+    setZhenzhenGptImage2ApiKey('origin', localZhenzhenGptImage2ApiKeys.origin);
+    setZhenzhenGptImage21kUsesDefaultGroup(localZhenzhenGptImage21kUsesDefaultGroup);
     setGrsaiNanoBananaProModel(localGrsaiNanoBananaProModel);
     setDownloadPresetPaths(localDownloadPresetPaths);
     setUseUploadFilenameAsNodeTitle(localUseUploadFilenameAsNodeTitle);
@@ -283,6 +325,8 @@ export function SettingsDialog({
     onClose();
   }, [
     localApiKeys,
+    localZhenzhenGptImage2ApiKeys,
+    localZhenzhenGptImage21kUsesDefaultGroup,
     localDownloadPresetPaths,
     localGrsaiNanoBananaProModel,
     localUseUploadFilenameAsNodeTitle,
@@ -306,6 +350,8 @@ export function SettingsDialog({
     localEnableImageViewerInfoPanel,
     providers,
     setProviderApiKey,
+    setZhenzhenGptImage2ApiKey,
+    setZhenzhenGptImage21kUsesDefaultGroup,
     setGrsaiNanoBananaProModel,
     setDownloadPresetPaths,
     setUseUploadFilenameAsNodeTitle,
@@ -393,9 +439,9 @@ export function SettingsDialog({
         className={`absolute inset-0 bg-black/90 transition-opacity duration-200 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
         onClick={onClose}
       />
-      <div className="relative w-[min(96vw,1120px)]">
+      <div className="relative w-[min(94vw,1280px)]">
         <div
-          className={`relative mx-auto h-[500px] w-[700px] overflow-hidden rounded-lg border border-border-dark bg-surface-dark shadow-xl transition-opacity duration-200 ${isVisible ? 'opacity-100' : 'opacity-0'} flex`}
+          className={`relative mx-auto flex h-[min(88vh,820px)] w-[min(94vw,1180px)] overflow-hidden rounded-lg border border-border-dark bg-surface-dark shadow-xl transition-opacity duration-200 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
         >
           {/* Close button */}
           <button
@@ -406,7 +452,7 @@ export function SettingsDialog({
           </button>
 
           {/* Sidebar */}
-          <div className="w-[180px] bg-bg-dark border-r border-border-dark flex flex-col">
+          <div className="w-[200px] bg-bg-dark border-r border-border-dark flex flex-col">
             <div className="px-4 py-4">
               <span className="text-xs font-medium text-text-muted uppercase tracking-wider">
                 {t('settings.title')}
@@ -585,6 +631,79 @@ export function SettingsDialog({
                             )}
                           </button>
                         </div>
+
+                        {provider.id === 'zhenzhen' && (
+                          <div className="mt-4 rounded-lg border border-border-dark bg-surface-dark/60 p-4">
+                            <div className="mb-3">
+                              <div className="text-sm font-medium text-text-dark">
+                                {t('settings.zhenzhenGptImage2Groups')}
+                              </div>
+                              <p className="mt-1 text-xs text-text-muted">
+                                {t('settings.zhenzhenGptImage2GroupsDesc')}
+                              </p>
+                            </div>
+
+                            {([
+                              ['default', t('settings.zhenzhenGptImage2DefaultKey')],
+                              [
+                                'openaiOfficialPremium',
+                                t('settings.zhenzhenGptImage2OpenaiOfficialPremiumKey'),
+                              ],
+                              ['origin', t('settings.zhenzhenGptImage2OriginKey')],
+                            ] as const).map(([groupId, label]) => {
+                              const revealKey = `zhenzhen-gpt-image-2-${groupId}`;
+                              const isGroupRevealed = Boolean(revealedApiKeys[revealKey]);
+
+                              return (
+                                <div key={groupId} className="mb-3 last:mb-0">
+                                  <label className="mb-1 block text-xs font-medium text-text-dark">
+                                    {label}
+                                  </label>
+                                  <div className="relative">
+                                    <input
+                                      type={isGroupRevealed ? 'text' : 'password'}
+                                      value={localZhenzhenGptImage2ApiKeys[groupId] ?? ''}
+                                      onChange={(event) => {
+                                        const nextValue = event.target.value;
+                                        setLocalZhenzhenGptImage2ApiKeys((previous) => ({
+                                          ...previous,
+                                          [groupId]: nextValue,
+                                        }));
+                                      }}
+                                      placeholder={t('settings.enterApiKey')}
+                                      className="w-full rounded border border-border-dark bg-bg-dark px-3 py-2 pr-10 text-sm text-text-dark placeholder:text-text-muted"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setRevealedApiKeys((previous) => ({
+                                          ...previous,
+                                          [revealKey]: !isGroupRevealed,
+                                        }))
+                                      }
+                                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 hover:bg-surface-dark"
+                                    >
+                                      {isGroupRevealed ? (
+                                        <EyeOff className="h-4 w-4 text-text-muted" />
+                                      ) : (
+                                        <Eye className="h-4 w-4 text-text-muted" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+
+                            <div className="mt-4">
+                              <SettingsCheckboxCard
+                                checked={localZhenzhenGptImage21kUsesDefaultGroup}
+                                onCheckedChange={setLocalZhenzhenGptImage21kUsesDefaultGroup}
+                                title={t('settings.zhenzhenGptImage21kUsesDefaultGroup')}
+                                description={t('settings.zhenzhenGptImage21kUsesDefaultGroupDesc')}
+                              />
+                            </div>
+                          </div>
+                        )}
 
                         {provider.id === 'grsai' && (
                           <div className="mt-3">
@@ -1156,7 +1275,7 @@ export function SettingsDialog({
         </div>
         {activeCategory === 'providers' && !hideProviderGuidePopover && (
           <div
-            className={`absolute top-0 bottom-0 left-[calc(50%+366px)] right-0 min-w-[240px] max-w-[380px] rounded-lg border border-border-dark bg-surface-dark/95 p-3 shadow-xl transition-opacity duration-200 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+            className={`absolute bottom-0 left-[calc(100%+16px)] top-0 hidden min-w-[240px] max-w-[380px] rounded-lg border border-border-dark bg-surface-dark/95 p-3 shadow-xl transition-opacity duration-200 xl:block ${isVisible ? 'opacity-100' : 'opacity-0'}`}
           >
             <div className="markdown-body break-words text-xs leading-5 text-text-muted [&_a]:text-accent [&_blockquote]:border-l-2 [&_blockquote]:border-white/20 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:text-xs [&_h2]:font-semibold [&_h3]:text-xs [&_h3]:font-semibold [&_hr]:border-white/10 [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-0 [&_p+_p]:mt-4 [&_pre]:overflow-auto [&_pre]:rounded-md [&_pre]:bg-black/30 [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-4">
               <ReactMarkdown

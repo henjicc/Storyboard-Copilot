@@ -11,10 +11,11 @@ import type { AiGateway, GenerateImagePayload } from '../application/ports';
 async function normalizeReferenceImages(payload: GenerateImagePayload): Promise<string[] | undefined> {
   const isKieModel = payload.model.startsWith('kie/');
   const isFalModel = payload.model.startsWith('fal/');
+  const isZhenzhenModel = payload.model.startsWith('zhenzhen/');
   return payload.referenceImages
     ? await Promise.all(
       payload.referenceImages.map(async (imageUrl) =>
-        isKieModel || isFalModel
+        isKieModel || isFalModel || isZhenzhenModel
           ? await imageUrlToDataUrl(imageUrl)
           : await persistImageLocally(imageUrl)
       )

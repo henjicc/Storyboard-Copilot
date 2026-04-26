@@ -56,6 +56,14 @@ import {
 import { GRSAI_NANO_BANANA_PRO_MODEL_ID } from '@/features/canvas/models/image/grsai/nanoBananaPro';
 import { FAL_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/fal/nanoBanana2';
 import { KIE_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/kie/nanoBanana2';
+import {
+  ZHENZHEN_GPT_IMAGE_2_MODEL_ID,
+  ZHENZHEN_GPT_IMAGE_2_PRICE_LOG_URL,
+  isZhenzhenGptImage2ResolutionAvailable,
+  resolveZhenzhenGptImage2PriceDisplayMode,
+  resolveZhenzhenGptImage2ResolutionOptions,
+  resolveZhenzhenGptImage2Routing,
+} from '@/features/canvas/models/image/zhenzhen/gptImage2';
 import { resolveModelPriceDisplay } from '@/features/canvas/pricing';
 import {
   NODE_CONTROL_CHIP_CLASS,
@@ -247,6 +255,10 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
   const findNodePosition = useCanvasStore((state) => state.findNodePosition);
   const addEdge = useCanvasStore((state) => state.addEdge);
   const apiKeys = useSettingsStore((state) => state.apiKeys);
+  const zhenzhenGptImage2ApiKeys = useSettingsStore((state) => state.zhenzhenGptImage2ApiKeys);
+  const zhenzhenGptImage21kUsesDefaultGroup = useSettingsStore(
+    (state) => state.zhenzhenGptImage21kUsesDefaultGroup
+  );
   const grsaiNanoBananaProModel = useSettingsStore((state) => state.grsaiNanoBananaProModel);
   const showNodePrice = useSettingsStore((state) => state.showNodePrice);
   const priceDisplayCurrencyMode = useSettingsStore((state) => state.priceDisplayCurrencyMode);
@@ -279,7 +291,25 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
     const modelId = data.model ?? DEFAULT_IMAGE_MODEL_ID;
     return getImageModel(modelId);
   }, [data.model]);
-  const providerApiKey = apiKeys[selectedModel.providerId] ?? '';
+  const gptImage2Routing = useMemo(
+    () =>
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
+        ? resolveZhenzhenGptImage2Routing(
+          data.size,
+          zhenzhenGptImage2ApiKeys,
+          apiKeys.zhenzhen,
+          zhenzhenGptImage21kUsesDefaultGroup
+        )
+        : null,
+    [
+      apiKeys.zhenzhen,
+      data.size,
+      selectedModel.id,
+      zhenzhenGptImage21kUsesDefaultGroup,
+      zhenzhenGptImage2ApiKeys,
+    ]
+  );
+  const providerApiKey = gptImage2Routing?.apiKey ?? apiKeys[selectedModel.providerId] ?? '';
   const effectiveExtraParams = useMemo(
     () => ({
       ...(data.extraParams ?? {}),
@@ -290,13 +320,54 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
     [data.extraParams, grsaiNanoBananaProModel, selectedModel.id]
   );
   const resolutionOptions = useMemo(
-    () => resolveImageModelResolutions(selectedModel, { extraParams: effectiveExtraParams }),
-    [effectiveExtraParams, selectedModel]
+    () =>
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
+        ? resolveZhenzhenGptImage2ResolutionOptions(zhenzhenGptImage2ApiKeys, apiKeys.zhenzhen)
+        : resolveImageModelResolutions(selectedModel, { extraParams: effectiveExtraParams }),
+    [apiKeys.zhenzhen, effectiveExtraParams, selectedModel, zhenzhenGptImage2ApiKeys]
+  );
+  const unavailableResolutionValues = useMemo(
+    () =>
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
+        ? resolutionOptions
+          .filter(
+            (option) =>
+              !isZhenzhenGptImage2ResolutionAvailable(
+                option.value,
+                zhenzhenGptImage2ApiKeys,
+                apiKeys.zhenzhen
+              )
+          )
+          .map((option) => option.value)
+        : [],
+    [apiKeys.zhenzhen, resolutionOptions, selectedModel.id, zhenzhenGptImage2ApiKeys]
   );
 
   const selectedResolution = useMemo(
-    () => resolveImageModelResolution(selectedModel, data.size, { extraParams: effectiveExtraParams }),
-    [data.size, effectiveExtraParams, selectedModel]
+    () => {
+      if (
+        selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID &&
+        !isZhenzhenGptImage2ResolutionAvailable(data.size, zhenzhenGptImage2ApiKeys, apiKeys.zhenzhen)
+      ) {
+        return (
+          resolutionOptions.find((item) => item.value === '1K') ??
+          resolutionOptions[0] ??
+          resolveImageModelResolution(selectedModel, data.size, { extraParams: effectiveExtraParams })
+        );
+      }
+
+      return resolveImageModelResolution(selectedModel, data.size, {
+        extraParams: effectiveExtraParams,
+      });
+    },
+    [
+      apiKeys.zhenzhen,
+      data.size,
+      effectiveExtraParams,
+      resolutionOptions,
+      selectedModel,
+      zhenzhenGptImage2ApiKeys,
+    ]
   );
 
   const aspectRatioOptions = useMemo<AspectRatioChoice[]>(
@@ -325,21 +396,33 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
     selectedModel.id === KIE_NANO_BANANA_2_MODEL_ID;
   const webSearchEnabled = Boolean(data.extraParams?.enable_web_search);
   const resolvedPriceDisplay = useMemo(
-    () =>
-      showNodePrice
-        ? resolveModelPriceDisplay(selectedModel, {
-          resolution: selectedResolution.value,
-          extraParams: effectiveExtraParams,
-          language: i18n.language,
-          settings: {
-            displayCurrencyMode: priceDisplayCurrencyMode,
-            usdToCnyRate,
-            preferDiscountedPrice,
-            grsaiCreditTierId,
-          },
-        })
-        : null,
+    () => {
+      if (!showNodePrice) {
+        return null;
+      }
+
+      if (
+        selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID &&
+        gptImage2Routing &&
+        resolveZhenzhenGptImage2PriceDisplayMode(gptImage2Routing.group) === 'external-log'
+      ) {
+        return null;
+      }
+
+      return resolveModelPriceDisplay(selectedModel, {
+        resolution: selectedResolution.value,
+        extraParams: effectiveExtraParams,
+        language: i18n.language,
+        settings: {
+          displayCurrencyMode: priceDisplayCurrencyMode,
+          usdToCnyRate,
+          preferDiscountedPrice,
+          grsaiCreditTierId,
+        },
+      });
+    },
     [
+      gptImage2Routing,
       grsaiCreditTierId,
       i18n.language,
       preferDiscountedPrice,
@@ -378,6 +461,20 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
     }
     return lines.join('\n');
   }, [i18n.language, resolvedPriceDisplay, t]);
+  const gptImage2ExternalPriceLink = useMemo(
+    () =>
+      showNodePrice &&
+        selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID &&
+        gptImage2Routing &&
+        resolveZhenzhenGptImage2PriceDisplayMode(gptImage2Routing.group) === 'external-log'
+        ? {
+          label: t('pricing.checkPriceLog'),
+          title: t('pricing.checkPriceLogTitle'),
+          href: ZHENZHEN_GPT_IMAGE_2_PRICE_LOG_URL,
+        }
+        : null,
+    [gptImage2Routing, selectedModel.id, showNodePrice, t]
+  );
 
   const supportedAspectRatioValues = useMemo(
     () => selectedModel.aspectRatios.map((item) => item.value),
@@ -743,6 +840,12 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
               label={resolvedPriceDisplay.label}
               title={resolvedPriceTooltip}
             />
+          ) : gptImage2ExternalPriceLink ? (
+            <NodePriceBadge
+              label={gptImage2ExternalPriceLink.label}
+              title={gptImage2ExternalPriceLink.title}
+              href={gptImage2ExternalPriceLink.href}
+            />
           ) : undefined
         }
         editable
@@ -835,6 +938,7 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
             updateNodeData(id, { size: resolution as ImageSize });
           }
           }
+          unavailableResolutionValues={unavailableResolutionValues}
           onAspectRatioChange={(aspectRatio) => {
             updateNodeData(id, { requestAspectRatio: aspectRatio });
           }

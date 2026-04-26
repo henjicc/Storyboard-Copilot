@@ -71,6 +71,8 @@
     "model": "模型",
     "providerKeyRequiredTitle": "需要配置供应商密钥",
     "providerKeyRequiredDesc": "当前尚未配置 {{provider}} 的 API Key，请先到设置中完成配置后再使用该供应商。",
+    "resolutionAccessRequiredTitle": "需要配置对应分组密钥",
+    "resolutionAccessRequiredDesc": "当前 {{resolution}} 画质需要先在设置中配置贞贞 GPT Image 2 的高等级分组密钥后才能使用。",
     "goConfigure": "去配置",
     "autoAspectRatio": "自动",
     "quality": "画质",
@@ -211,6 +213,13 @@
     "pricingDesc": "管理节点价格展示、汇率换算和积分套餐估算。",
     "providerGuideText": "不同供应商在模型能力、队列速度、稳定性和价格上可能有差异。建议按当前任务场景切换供应商，并优先使用对应官方文档中的推荐参数。",
     "zhenzhenProviderDesc": "该供应商节点显示的价格为默认分组的价格，不同分组价格可能不同。",
+    "zhenzhenGptImage2Groups": "贞贞 GPT Image 2 分组",
+    "zhenzhenGptImage2GroupsDesc": "Default 分组仅支持 1K。配置 openai官-优质 或 origin 分组后，GPT Image 2 可额外使用 2K 与 4K，并会自动按画质切换到可用分组。",
+    "zhenzhenGptImage2DefaultKey": "Default 分组密钥",
+    "zhenzhenGptImage2OpenaiOfficialPremiumKey": "openai官-优质 分组密钥",
+    "zhenzhenGptImage2OriginKey": "origin 分组密钥",
+    "zhenzhenGptImage21kUsesDefaultGroup": "1K 画质优先走 Default 分组",
+    "zhenzhenGptImage21kUsesDefaultGroupDesc": "启用后，只要配置了 Default 分组密钥，GPT Image 2 的 1K 请求会优先使用 Default 分组，以获得更低价格。",
     "doNotShowAgain": "不再显示",
     "appearance": "外观",
     "appearanceDesc": "自定义应用外观",
@@ -309,7 +318,9 @@
     "nativePrice": "原币种：{{value}}",
     "originalPrice": "原价：{{value}}",
     "pointsCost": "积分消耗：{{count}}",
-    "grsaiTier": "积分档位：¥{{price}} / {{credits}} 积分"
+    "grsaiTier": "积分档位：¥{{price}} / {{credits}} 积分",
+    "checkPriceLog": "价格请查阅日志",
+    "checkPriceLogTitle": "当前分组价格请前往供应商日志页面查看"
   },
   "update": {
     "dialogTitle": "发现新版本",

@@ -71,6 +71,8 @@
     "model": "Model",
     "providerKeyRequiredTitle": "Provider API key required",
     "providerKeyRequiredDesc": "{{provider}} is not configured yet. Please add its API key in Settings before using it.",
+    "resolutionAccessRequiredTitle": "Group key required",
+    "resolutionAccessRequiredDesc": "{{resolution}} quality requires a higher-tier Zhenzhen GPT Image 2 group key. Please configure it in Settings first.",
     "goConfigure": "Go configure",
     "autoAspectRatio": "Auto",
     "quality": "Quality",
@@ -211,6 +213,13 @@
     "pricingDesc": "Manage node price display, exchange rate conversion, and credit-pack estimates.",
     "providerGuideText": "Different providers vary in model capability, queue speed, stability, and pricing. Switch providers based on your task, and follow each provider's recommended parameters.",
     "zhenzhenProviderDesc": "Overall, this is the most recommended provider. Its pricing and stability are both very good.",
+    "zhenzhenGptImage2Groups": "Zhenzhen GPT Image 2 groups",
+    "zhenzhenGptImage2GroupsDesc": "The Default group supports only 1K. After configuring the openai-official-premium or origin group, GPT Image 2 can also use 2K and 4K, and the app will automatically switch groups by quality.",
+    "zhenzhenGptImage2DefaultKey": "Default group key",
+    "zhenzhenGptImage2OpenaiOfficialPremiumKey": "openai-official-premium group key",
+    "zhenzhenGptImage2OriginKey": "origin group key",
+    "zhenzhenGptImage21kUsesDefaultGroup": "Prefer Default group for 1K",
+    "zhenzhenGptImage21kUsesDefaultGroupDesc": "When enabled, GPT Image 2 1K requests will prefer the Default group whenever its key is configured, helping keep costs lower.",
     "doNotShowAgain": "Do not show again",
     "appearance": "Appearance",
     "appearanceDesc": "Customize app appearance",
@@ -309,7 +318,9 @@
     "nativePrice": "Native: {{value}}",
     "originalPrice": "Original: {{value}}",
     "pointsCost": "Credits: {{count}}",
-    "grsaiTier": "Pack: CNY {{price}} / {{credits}} credits"
+    "grsaiTier": "Pack: CNY {{price}} / {{credits}} credits",
+    "checkPriceLog": "Check log for pricing",
+    "checkPriceLogTitle": "Pricing for this group is available on the provider log page"
   },
   "update": {
     "dialogTitle": "Update Available",

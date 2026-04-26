@@ -63,6 +63,14 @@ import {
 import { GRSAI_NANO_BANANA_PRO_MODEL_ID } from '@/features/canvas/models/image/grsai/nanoBananaPro';
 import { FAL_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/fal/nanoBanana2';
 import { KIE_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/kie/nanoBanana2';
+import {
+  ZHENZHEN_GPT_IMAGE_2_MODEL_ID,
+  ZHENZHEN_GPT_IMAGE_2_PRICE_LOG_URL,
+  isZhenzhenGptImage2ResolutionAvailable,
+  resolveZhenzhenGptImage2PriceDisplayMode,
+  resolveZhenzhenGptImage2ResolutionOptions,
+  resolveZhenzhenGptImage2Routing,
+} from '@/features/canvas/models/image/zhenzhen/gptImage2';
 import { resolveModelPriceDisplay } from '@/features/canvas/pricing';
 import { ModelParamsControls } from '@/features/canvas/ui/ModelParamsControls';
 import { CanvasNodeImage } from '@/features/canvas/ui/CanvasNodeImage';
@@ -563,6 +571,10 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
   const addEdge = useCanvasStore((state) => state.addEdge);
   const findNodePosition = useCanvasStore((state) => state.findNodePosition);
   const apiKeys = useSettingsStore((state) => state.apiKeys);
+  const zhenzhenGptImage2ApiKeys = useSettingsStore((state) => state.zhenzhenGptImage2ApiKeys);
+  const zhenzhenGptImage21kUsesDefaultGroup = useSettingsStore(
+    (state) => state.zhenzhenGptImage21kUsesDefaultGroup
+  );
   const grsaiNanoBananaProModel = useSettingsStore((state) => state.grsaiNanoBananaProModel);
   const storyboardGenKeepStyleConsistent = useSettingsStore(
     (state) => state.storyboardGenKeepStyleConsistent
@@ -634,7 +646,25 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
     const modelId = nodeData.model ?? DEFAULT_IMAGE_MODEL_ID;
     return getImageModel(modelId);
   }, [nodeData.model]);
-  const providerApiKey = apiKeys[selectedModel.providerId] ?? '';
+  const gptImage2Routing = useMemo(
+    () =>
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
+        ? resolveZhenzhenGptImage2Routing(
+          nodeData.size,
+          zhenzhenGptImage2ApiKeys,
+          apiKeys.zhenzhen,
+          zhenzhenGptImage21kUsesDefaultGroup
+        )
+        : null,
+    [
+      apiKeys.zhenzhen,
+      nodeData.size,
+      selectedModel.id,
+      zhenzhenGptImage21kUsesDefaultGroup,
+      zhenzhenGptImage2ApiKeys,
+    ]
+  );
+  const providerApiKey = gptImage2Routing?.apiKey ?? apiKeys[selectedModel.providerId] ?? '';
   const effectiveExtraParams = useMemo(
     () => ({
       ...(nodeData.extraParams ?? {}),
@@ -645,15 +675,58 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
     [grsaiNanoBananaProModel, nodeData.extraParams, selectedModel.id]
   );
   const resolutionOptions = useMemo(
-    () => resolveImageModelResolutions(selectedModel, { extraParams: effectiveExtraParams }),
-    [effectiveExtraParams, selectedModel]
+    () =>
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
+        ? resolveZhenzhenGptImage2ResolutionOptions(zhenzhenGptImage2ApiKeys, apiKeys.zhenzhen)
+        : resolveImageModelResolutions(selectedModel, { extraParams: effectiveExtraParams }),
+    [apiKeys.zhenzhen, effectiveExtraParams, selectedModel, zhenzhenGptImage2ApiKeys]
+  );
+  const unavailableResolutionValues = useMemo(
+    () =>
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
+        ? resolutionOptions
+          .filter(
+            (option) =>
+              !isZhenzhenGptImage2ResolutionAvailable(
+                option.value,
+                zhenzhenGptImage2ApiKeys,
+                apiKeys.zhenzhen
+              )
+          )
+          .map((option) => option.value)
+        : [],
+    [apiKeys.zhenzhen, resolutionOptions, selectedModel.id, zhenzhenGptImage2ApiKeys]
   );
 
   const selectedResolution = useMemo((): AspectRatioChoice => {
+    if (
+      selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID &&
+      !isZhenzhenGptImage2ResolutionAvailable(
+        nodeData.size,
+        zhenzhenGptImage2ApiKeys,
+        apiKeys.zhenzhen
+      )
+    ) {
+      return (
+        resolutionOptions.find((item) => item.value === '1K') ??
+        resolutionOptions[0] ??
+        resolveImageModelResolution(selectedModel, nodeData.size, {
+          extraParams: effectiveExtraParams,
+        })
+      );
+    }
+
     return resolveImageModelResolution(selectedModel, nodeData.size, {
       extraParams: effectiveExtraParams,
     });
-  }, [effectiveExtraParams, nodeData.size, selectedModel]);
+  }, [
+    apiKeys.zhenzhen,
+    effectiveExtraParams,
+    nodeData.size,
+    resolutionOptions,
+    selectedModel,
+    zhenzhenGptImage2ApiKeys,
+  ]);
 
   const aspectRatioOptions = useMemo<AspectRatioChoice[]>(
     () => [AUTO_ASPECT_RATIO_OPTION, ...selectedModel.aspectRatios],
@@ -742,21 +815,33 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
     selectedModel.id === KIE_NANO_BANANA_2_MODEL_ID;
   const webSearchEnabled = Boolean(nodeData.extraParams?.enable_web_search);
   const resolvedPriceDisplay = useMemo(
-    () =>
-      showNodePrice
-        ? resolveModelPriceDisplay(selectedModel, {
-          resolution: selectedResolution.value,
-          extraParams: effectiveExtraParams,
-          language: i18n.language,
-          settings: {
-            displayCurrencyMode: priceDisplayCurrencyMode,
-            usdToCnyRate,
-            preferDiscountedPrice,
-            grsaiCreditTierId,
-          },
-        })
-        : null,
+    () => {
+      if (!showNodePrice) {
+        return null;
+      }
+
+      if (
+        selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID &&
+        gptImage2Routing &&
+        resolveZhenzhenGptImage2PriceDisplayMode(gptImage2Routing.group) === 'external-log'
+      ) {
+        return null;
+      }
+
+      return resolveModelPriceDisplay(selectedModel, {
+        resolution: selectedResolution.value,
+        extraParams: effectiveExtraParams,
+        language: i18n.language,
+        settings: {
+          displayCurrencyMode: priceDisplayCurrencyMode,
+          usdToCnyRate,
+          preferDiscountedPrice,
+          grsaiCreditTierId,
+        },
+      });
+    },
     [
+      gptImage2Routing,
       grsaiCreditTierId,
       i18n.language,
       preferDiscountedPrice,
@@ -795,6 +880,20 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
     }
     return lines.join('\n');
   }, [i18n.language, resolvedPriceDisplay, t]);
+  const gptImage2ExternalPriceLink = useMemo(
+    () =>
+      showNodePrice &&
+        selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID &&
+        gptImage2Routing &&
+        resolveZhenzhenGptImage2PriceDisplayMode(gptImage2Routing.group) === 'external-log'
+        ? {
+          label: t('pricing.checkPriceLog'),
+          title: t('pricing.checkPriceLogTitle'),
+          href: ZHENZHEN_GPT_IMAGE_2_PRICE_LOG_URL,
+        }
+        : null,
+    [gptImage2Routing, selectedModel.id, showNodePrice, t]
+  );
 
   const supportedAspectRatioValues = useMemo(
     () => selectedModel.aspectRatios.map((item) => item.value),
@@ -1461,6 +1560,12 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
               label={resolvedPriceDisplay.label}
               title={resolvedPriceTooltip}
             />
+          ) : gptImage2ExternalPriceLink ? (
+            <NodePriceBadge
+              label={gptImage2ExternalPriceLink.label}
+              title={gptImage2ExternalPriceLink.title}
+              href={gptImage2ExternalPriceLink.href}
+            />
           ) : undefined
         }
         editable
@@ -1649,6 +1754,7 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
           onResolutionChange={(resolution) =>
             updateNodeData(id, { size: resolution as ImageSize })
           }
+          unavailableResolutionValues={unavailableResolutionValues}
           onAspectRatioChange={(aspectRatio) =>
             updateNodeData(id, { requestAspectRatio: aspectRatio })
           }

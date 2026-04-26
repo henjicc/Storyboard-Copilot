@@ -1,7 +1,16 @@
-import type { ImageModelDefinition } from '../../types';
+import type { ImageModelDefinition, ResolutionOption } from '../../types';
 import { createFixedResolutionPricing } from '@/features/canvas/pricing';
 
 export const ZHENZHEN_GPT_IMAGE_2_MODEL_ID = 'zhenzhen/gpt-image-2';
+export const ZHENZHEN_GPT_IMAGE_2_PRICE_LOG_URL = 'https://ai.t8star.cn/log';
+
+export type ZhenzhenGptImage2RoutingGroup = 'default' | 'openaiOfficialPremium' | 'origin';
+
+export interface ZhenzhenGptImage2GroupApiKeys {
+  default: string;
+  openaiOfficialPremium: string;
+  origin: string;
+}
 
 const GPT_IMAGE_2_ASPECT_RATIOS = [
   '16:9',
@@ -95,6 +104,94 @@ function resolveGptImage2RequestSize(resolution: string | undefined, aspectRatio
   const height = heightRatio * multiplierStep * multiplier;
 
   return `${width}x${height}`;
+}
+
+function normalizeApiKey(value: string | undefined): string {
+  return value?.trim() ?? '';
+}
+
+function hasHigherTierGroup(groupApiKeys: ZhenzhenGptImage2GroupApiKeys): boolean {
+  return (
+    normalizeApiKey(groupApiKeys.openaiOfficialPremium).length > 0 ||
+    normalizeApiKey(groupApiKeys.origin).length > 0
+  );
+}
+
+export function resolveZhenzhenGptImage2ResolutionOptions(
+  _groupApiKeys: ZhenzhenGptImage2GroupApiKeys,
+  _fallbackProviderApiKey?: string
+): ResolutionOption[] {
+  return [...GPT_IMAGE_2_QUALITY_LEVELS];
+}
+
+export function isZhenzhenGptImage2ResolutionAvailable(
+  resolution: string | undefined,
+  groupApiKeys: ZhenzhenGptImage2GroupApiKeys,
+  fallbackProviderApiKey?: string
+): boolean {
+  const requestedResolution = resolution === '2K' || resolution === '4K' ? resolution : '1K';
+  const hasDefaultGroup =
+    normalizeApiKey(groupApiKeys.default).length > 0 ||
+    normalizeApiKey(fallbackProviderApiKey).length > 0;
+
+  if (requestedResolution === '1K') {
+    return hasDefaultGroup || hasHigherTierGroup(groupApiKeys);
+  }
+
+  return hasHigherTierGroup(groupApiKeys);
+}
+
+export function resolveZhenzhenGptImage2Routing(
+  resolution: string | undefined,
+  groupApiKeys: ZhenzhenGptImage2GroupApiKeys,
+  fallbackProviderApiKey?: string,
+  preferDefaultFor1k = true
+): { group: ZhenzhenGptImage2RoutingGroup; apiKey: string } {
+  const requestedResolution = resolution === '2K' || resolution === '4K' ? resolution : '1K';
+  const defaultApiKey =
+    normalizeApiKey(groupApiKeys.default) || normalizeApiKey(fallbackProviderApiKey);
+  const openaiOfficialPremiumApiKey = normalizeApiKey(groupApiKeys.openaiOfficialPremium);
+  const originApiKey = normalizeApiKey(groupApiKeys.origin);
+
+  if (requestedResolution === '2K' || requestedResolution === '4K') {
+    if (openaiOfficialPremiumApiKey) {
+      return { group: 'openaiOfficialPremium', apiKey: openaiOfficialPremiumApiKey };
+    }
+
+    if (originApiKey) {
+      return { group: 'origin', apiKey: originApiKey };
+    }
+  }
+
+  if (requestedResolution === '1K' && !preferDefaultFor1k) {
+    if (openaiOfficialPremiumApiKey) {
+      return { group: 'openaiOfficialPremium', apiKey: openaiOfficialPremiumApiKey };
+    }
+
+    if (originApiKey) {
+      return { group: 'origin', apiKey: originApiKey };
+    }
+  }
+
+  if (defaultApiKey) {
+    return { group: 'default', apiKey: defaultApiKey };
+  }
+
+  if (openaiOfficialPremiumApiKey) {
+    return { group: 'openaiOfficialPremium', apiKey: openaiOfficialPremiumApiKey };
+  }
+
+  if (originApiKey) {
+    return { group: 'origin', apiKey: originApiKey };
+  }
+
+  return { group: 'default', apiKey: '' };
+}
+
+export function resolveZhenzhenGptImage2PriceDisplayMode(
+  group: ZhenzhenGptImage2RoutingGroup
+): 'standard' | 'external-log' {
+  return group === 'default' ? 'standard' : 'external-log';
 }
 
 export const imageModel: ImageModelDefinition = {

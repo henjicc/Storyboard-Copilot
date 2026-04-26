@@ -31,6 +31,8 @@ interface ModelParamsControlsProps {
   aspectRatioOptions: AspectRatioOption[];
   onModelChange: (modelId: string) => void;
   onResolutionChange: (resolution: string) => void;
+  onUnavailableResolutionSelect?: (resolution: string) => void;
+  unavailableResolutionValues?: string[];
   onAspectRatioChange: (aspectRatio: string) => void;
   extraParams?: Record<string, unknown>;
   onExtraParamChange?: (key: string, value: boolean | number | string) => void;
@@ -145,6 +147,8 @@ export const ModelParamsControls = memo(({
   aspectRatioOptions,
   onModelChange,
   onResolutionChange,
+  onUnavailableResolutionSelect,
+  unavailableResolutionValues = [],
   onAspectRatioChange,
   extraParams,
   onExtraParamChange,
@@ -183,6 +187,7 @@ export const ModelParamsControls = memo(({
   const [otherParamsAnchorBaseWidth, setOtherParamsAnchorBaseWidth] = useState<number | null>(null);
   const [panelProviderId, setPanelProviderId] = useState(selectedModel.providerId);
   const [missingKeyProviderName, setMissingKeyProviderName] = useState<string | null>(null);
+  const [missingResolutionAccess, setMissingResolutionAccess] = useState<string | null>(null);
   const apiKeys = useSettingsStore((state) => state.apiKeys);
 
   const selectedProvider = useMemo(
@@ -565,15 +570,23 @@ export const ModelParamsControls = memo(({
               <div className="grid grid-cols-4 gap-1 rounded-xl border border-[rgba(255,255,255,0.1)] bg-bg-dark/65 p-1">
                 {resolutionOptions.map((item) => {
                   const active = item.value === selectedResolution.value;
+                  const unavailable = unavailableResolutionValues.includes(item.value);
                   return (
                     <button
                       key={item.value}
                       className={`h-8 rounded-lg text-sm transition-colors ${active
                         ? 'bg-surface-dark text-text-dark'
-                        : 'text-text-muted hover:bg-bg-dark'
+                        : unavailable
+                          ? 'text-text-muted/70 hover:bg-bg-dark'
+                          : 'text-text-muted hover:bg-bg-dark'
                         }`}
                       onClick={(event) => {
                         event.stopPropagation();
+                        if (unavailable) {
+                          setMissingResolutionAccess(item.label);
+                          onUnavailableResolutionSelect?.(item.value);
+                          return;
+                        }
                         onResolutionChange(item.value);
                       }}
                     >
@@ -824,6 +837,45 @@ export const ModelParamsControls = memo(({
         >
           <p className="text-sm text-text-muted">
             {t('modelParams.providerKeyRequiredDesc', { provider: missingKeyProviderName ?? '' })}
+          </p>
+        </UiModal>,
+        document.body
+      )}
+
+      {typeof document !== 'undefined' && createPortal(
+        <UiModal
+          isOpen={Boolean(missingResolutionAccess)}
+          title={t('modelParams.resolutionAccessRequiredTitle')}
+          onClose={() => setMissingResolutionAccess(null)}
+          widthClassName="w-[420px]"
+          containerClassName="z-[120]"
+          footer={(
+            <>
+              <UiButton
+                variant="muted"
+                size="sm"
+                onClick={() => setMissingResolutionAccess(null)}
+              >
+                {t('common.cancel')}
+              </UiButton>
+              <UiButton
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setMissingResolutionAccess(null);
+                  setOpenPanel(null);
+                  openSettingsDialog({ category: 'providers' });
+                }}
+              >
+                {t('modelParams.goConfigure')}
+              </UiButton>
+            </>
+          )}
+        >
+          <p className="text-sm text-text-muted">
+            {t('modelParams.resolutionAccessRequiredDesc', {
+              resolution: missingResolutionAccess ?? '',
+            })}
           </p>
         </UiModal>,
         document.body

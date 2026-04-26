@@ -11,11 +11,21 @@ export type UiRadiusPreset = 'compact' | 'default' | 'large';
 export type ThemeTonePreset = 'neutral' | 'warm' | 'cool';
 export type CanvasEdgeRoutingMode = 'spline' | 'orthogonal' | 'smartOrthogonal';
 export type ProviderApiKeys = Record<string, string>;
+export type ZhenzhenGptImage2GroupId = 'default' | 'openaiOfficialPremium' | 'origin';
+export type ZhenzhenGptImage2ApiKeys = Record<ZhenzhenGptImage2GroupId, string>;
 export const DEFAULT_GRSAI_NANO_BANANA_PRO_MODEL = 'nano-banana-pro';
+
+const DEFAULT_ZHENZHEN_GPT_IMAGE_2_API_KEYS: ZhenzhenGptImage2ApiKeys = {
+  default: '',
+  openaiOfficialPremium: '',
+  origin: '',
+};
 
 interface SettingsState {
   isHydrated: boolean;
   apiKeys: ProviderApiKeys;
+  zhenzhenGptImage2ApiKeys: ZhenzhenGptImage2ApiKeys;
+  zhenzhenGptImage21kUsesDefaultGroup: boolean;
   grsaiNanoBananaProModel: string;
   hideProviderGuidePopover: boolean;
   downloadPresetPaths: string[];
@@ -40,6 +50,8 @@ interface SettingsState {
   enableImageViewerInfoPanel: boolean;
   imageViewerInfoPanelCollapsed: boolean;
   setProviderApiKey: (providerId: string, key: string) => void;
+  setZhenzhenGptImage2ApiKey: (groupId: ZhenzhenGptImage2GroupId, key: string) => void;
+  setZhenzhenGptImage21kUsesDefaultGroup: (enabled: boolean) => void;
   setGrsaiNanoBananaProModel: (model: string) => void;
   setHideProviderGuidePopover: (hide: boolean) => void;
   setDownloadPresetPaths: (paths: string[]) => void;
@@ -145,6 +157,17 @@ function normalizeApiKeys(input: ProviderApiKeys | null | undefined): ProviderAp
   }, {});
 }
 
+function normalizeZhenzhenGptImage2ApiKeys(
+  input: Partial<Record<ZhenzhenGptImage2GroupId, string>> | null | undefined,
+  fallbackProviderApiKeys?: ProviderApiKeys | null
+): ZhenzhenGptImage2ApiKeys {
+  return {
+    default: normalizeApiKey(input?.default ?? fallbackProviderApiKeys?.zhenzhen ?? ''),
+    openaiOfficialPremium: normalizeApiKey(input?.openaiOfficialPremium ?? ''),
+    origin: normalizeApiKey(input?.origin ?? ''),
+  };
+}
+
 export function hasConfiguredApiKey(apiKeys: ProviderApiKeys): boolean {
   return getConfiguredApiKeyCount(apiKeys) > 0;
 }
@@ -167,6 +190,8 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       isHydrated: false,
       apiKeys: {},
+      zhenzhenGptImage2ApiKeys: DEFAULT_ZHENZHEN_GPT_IMAGE_2_API_KEYS,
+      zhenzhenGptImage21kUsesDefaultGroup: true,
       grsaiNanoBananaProModel: DEFAULT_GRSAI_NANO_BANANA_PRO_MODEL,
       hideProviderGuidePopover: false,
       downloadPresetPaths: [],
@@ -197,6 +222,15 @@ export const useSettingsStore = create<SettingsState>()(
             [providerId]: normalizeApiKey(key),
           },
         })),
+      setZhenzhenGptImage2ApiKey: (groupId, key) =>
+        set((state) => ({
+          zhenzhenGptImage2ApiKeys: {
+            ...state.zhenzhenGptImage2ApiKeys,
+            [groupId]: normalizeApiKey(key),
+          },
+        })),
+      setZhenzhenGptImage21kUsesDefaultGroup: (enabled) =>
+        set({ zhenzhenGptImage21kUsesDefaultGroup: enabled }),
       setGrsaiNanoBananaProModel: (model) =>
         set({
           grsaiNanoBananaProModel: normalizeGrsaiNanoBananaProModel(model),
@@ -245,7 +279,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'settings-storage',
-      version: 11,
+      version: 12,
       onRehydrateStorage: () => {
         return (_state, error) => {
           if (error) {
@@ -258,6 +292,8 @@ export const useSettingsStore = create<SettingsState>()(
         const state = (persistedState ?? {}) as {
           apiKey?: string;
           apiKeys?: ProviderApiKeys;
+          zhenzhenGptImage2ApiKeys?: Partial<Record<ZhenzhenGptImage2GroupId, string>>;
+          zhenzhenGptImage21kUsesDefaultGroup?: boolean;
           ignoreAtTagWhenCopyingAndGenerating?: boolean;
           grsaiNanoBananaProModel?: string;
           hideProviderGuidePopover?: boolean;
@@ -277,6 +313,10 @@ export const useSettingsStore = create<SettingsState>()(
         };
 
         const migratedApiKeys = normalizeApiKeys(state.apiKeys);
+        const migratedZhenzhenGptImage2ApiKeys = normalizeZhenzhenGptImage2ApiKeys(
+          state.zhenzhenGptImage2ApiKeys,
+          migratedApiKeys
+        );
         const ignoreAtTagWhenCopyingAndGenerating =
           state.ignoreAtTagWhenCopyingAndGenerating ?? true;
         if (Object.keys(migratedApiKeys).length > 0) {
@@ -284,6 +324,9 @@ export const useSettingsStore = create<SettingsState>()(
             ...(persistedState as object),
             isHydrated: true,
             apiKeys: migratedApiKeys,
+            zhenzhenGptImage2ApiKeys: migratedZhenzhenGptImage2ApiKeys,
+            zhenzhenGptImage21kUsesDefaultGroup:
+              state.zhenzhenGptImage21kUsesDefaultGroup ?? true,
             ignoreAtTagWhenCopyingAndGenerating,
             grsaiNanoBananaProModel: normalizeGrsaiNanoBananaProModel(
               state.grsaiNanoBananaProModel
@@ -313,6 +356,12 @@ export const useSettingsStore = create<SettingsState>()(
           ...(persistedState as object),
           isHydrated: true,
           apiKeys: state.apiKey ? { ppio: normalizeApiKey(state.apiKey) } : {},
+          zhenzhenGptImage2ApiKeys: normalizeZhenzhenGptImage2ApiKeys(
+            state.zhenzhenGptImage2ApiKeys,
+            state.apiKey ? { ppio: normalizeApiKey(state.apiKey) } : {}
+          ),
+          zhenzhenGptImage21kUsesDefaultGroup:
+            state.zhenzhenGptImage21kUsesDefaultGroup ?? true,
           ignoreAtTagWhenCopyingAndGenerating,
           grsaiNanoBananaProModel: normalizeGrsaiNanoBananaProModel(
             state.grsaiNanoBananaProModel
