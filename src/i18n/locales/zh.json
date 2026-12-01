@@ -73,6 +73,8 @@
     "providerKeyRequiredDesc": "当前尚未配置 {{provider}} 的 API Key，请先到设置中完成配置后再使用该供应商。",
     "resolutionAccessRequiredTitle": "需要配置对应分组密钥",
     "resolutionAccessRequiredDesc": "当前 {{resolution}} 画质需要先在设置中配置贞贞 GPT Image 2 的高等级分组密钥后才能使用。",
+    "kieSquare4kAdjustedTitle": "已切换到兼容比例",
+    "kieSquare4kAdjustedDesc": "KIE GPT Image 2 在 1:1 比例下不支持 4K。已自动帮你切换到更接近方图的 4:5 比例，并保留 4K 画质。",
     "goConfigure": "去配置",
     "autoAspectRatio": "自动",
     "quality": "画质",

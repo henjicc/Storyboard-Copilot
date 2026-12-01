@@ -73,6 +73,8 @@
     "providerKeyRequiredDesc": "{{provider}} is not configured yet. Please add its API key in Settings before using it.",
     "resolutionAccessRequiredTitle": "Group key required",
     "resolutionAccessRequiredDesc": "{{resolution}} quality requires a higher-tier Zhenzhen GPT Image 2 group key. Please configure it in Settings first.",
+    "kieSquare4kAdjustedTitle": "Switched to a compatible ratio",
+    "kieSquare4kAdjustedDesc": "KIE GPT Image 2 does not support 4K at 1:1. The ratio has been switched to 4:5, which stays close to square while keeping 4K.",
     "goConfigure": "Go configure",
     "autoAspectRatio": "Auto",
     "quality": "Quality",

@@ -1,6 +1,6 @@
-import type { ModelPricingDefinition } from '@/features/canvas/pricing/types';
+import type { ModelPricingDefinition } from "@/features/canvas/pricing/types";
 
-export type MediaModelType = 'image' | 'video' | 'audio';
+export type MediaModelType = "image" | "video" | "audio";
 
 export interface ModelProviderDefinition {
   id: string;
@@ -20,9 +20,11 @@ export interface ResolutionOption {
 
 export interface ImageModelRuntimeContext {
   extraParams?: Record<string, unknown>;
+  aspectRatio?: string;
+  referenceImageCount?: number;
 }
 
-export type ExtraParamType = 'boolean' | 'enum' | 'number' | 'string';
+export type ExtraParamType = "boolean" | "enum" | "number" | "string";
 
 export interface ExtraParamDefinition {
   key: string;
@@ -40,7 +42,7 @@ export interface ExtraParamDefinition {
 
 export interface ImageModelDefinition {
   id: string;
-  mediaType: 'image';
+  mediaType: "image";
   displayName: string;
   providerId: string;
   description: string;
@@ -50,7 +52,10 @@ export interface ImageModelDefinition {
   defaultResolution: string;
   aspectRatios: AspectRatioOption[];
   resolutions: ResolutionOption[];
-  resolveResolutions?: (context: ImageModelRuntimeContext) => ResolutionOption[];
+  resolveResolutions?: (
+    context: ImageModelRuntimeContext,
+  ) => ResolutionOption[];
+  supportsReferenceImages?: boolean;
   extraParamsSchema?: ExtraParamDefinition[];
   defaultExtraParams?: Record<string, unknown>;
   pricing?: ModelPricingDefinition;

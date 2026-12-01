@@ -62,6 +62,12 @@ import {
 } from '@/features/canvas/models';
 import { GRSAI_NANO_BANANA_PRO_MODEL_ID } from '@/features/canvas/models/image/grsai/nanoBananaPro';
 import { FAL_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/fal/nanoBanana2';
+import {
+  KIE_GPT_IMAGE_2_MODEL_ID,
+  KIE_GPT_IMAGE_2_SQUARE_FALLBACK_ASPECT_RATIO,
+  isKieGptImage2SquareFourKCombination,
+  normalizeKieGptImage2AutoAspectRatio,
+} from '@/features/canvas/models/image/kie/gptImage2';
 import { KIE_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/kie/nanoBanana2';
 import {
   ZHENZHEN_GPT_IMAGE_2_MODEL_ID,
@@ -644,8 +650,13 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
 
   const selectedModel = useMemo(() => {
     const modelId = nodeData.model ?? DEFAULT_IMAGE_MODEL_ID;
-    return getImageModel(modelId);
-  }, [nodeData.model]);
+    return (
+      imageModels.find((model) => model.id === modelId) ??
+      imageModels.find((model) => model.id === DEFAULT_IMAGE_MODEL_ID) ??
+      imageModels[0] ??
+      getImageModel(DEFAULT_IMAGE_MODEL_ID)
+    );
+  }, [imageModels, nodeData.model]);
   const gptImage2Routing = useMemo(
     () =>
       selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
@@ -678,8 +689,19 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
     () =>
       selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
         ? resolveZhenzhenGptImage2ResolutionOptions(zhenzhenGptImage2ApiKeys, apiKeys.zhenzhen)
-        : resolveImageModelResolutions(selectedModel, { extraParams: effectiveExtraParams }),
-    [apiKeys.zhenzhen, effectiveExtraParams, selectedModel, zhenzhenGptImage2ApiKeys]
+        : resolveImageModelResolutions(selectedModel, {
+          extraParams: effectiveExtraParams,
+          aspectRatio: nodeData.requestAspectRatio,
+          referenceImageCount: incomingImages.length + 1,
+        }),
+    [
+      apiKeys.zhenzhen,
+      effectiveExtraParams,
+      incomingImages.length,
+      nodeData.requestAspectRatio,
+      selectedModel,
+      zhenzhenGptImage2ApiKeys,
+    ]
   );
   const unavailableResolutionValues = useMemo(
     () =>
@@ -712,16 +734,22 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
         resolutionOptions[0] ??
         resolveImageModelResolution(selectedModel, nodeData.size, {
           extraParams: effectiveExtraParams,
+          aspectRatio: nodeData.requestAspectRatio,
+          referenceImageCount: incomingImages.length + 1,
         })
       );
     }
 
     return resolveImageModelResolution(selectedModel, nodeData.size, {
       extraParams: effectiveExtraParams,
+      aspectRatio: nodeData.requestAspectRatio,
+      referenceImageCount: incomingImages.length + 1,
     });
   }, [
     apiKeys.zhenzhen,
     effectiveExtraParams,
+    incomingImages.length,
+    nodeData.requestAspectRatio,
     nodeData.size,
     resolutionOptions,
     selectedModel,
@@ -1110,16 +1138,20 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
       safeRows,
       safeCols
     );
-    return pickClosestAspectRatio(
+    const resolvedAspectRatio = pickClosestAspectRatio(
       autoResolvedRatios.overallRatioValue,
       supportedAspectRatioValues
     );
+    return selectedModel.id === KIE_GPT_IMAGE_2_MODEL_ID
+      ? normalizeKieGptImage2AutoAspectRatio(resolvedAspectRatio)
+      : resolvedAspectRatio;
   }, [
     incomingImages,
     mappedOverallRequestAspectRatio,
     nodeData.gridCols,
     nodeData.gridRows,
     ratioControlMode,
+    selectedModel.id,
     selectedAspectRatio.value,
     supportedAspectRatioValues,
   ]);
@@ -1139,10 +1171,24 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
       extraParams: effectiveExtraParams,
     });
     const requestSize = resolvedRequest.requestSize ?? selectedResolution.value;
+    const finalRequestAspectRatio =
+      selectedModel.id === KIE_GPT_IMAGE_2_MODEL_ID &&
+        isKieGptImage2SquareFourKCombination(resolvedRequestAspectRatio, requestSize)
+        ? KIE_GPT_IMAGE_2_SQUARE_FALLBACK_ASPECT_RATIO
+        : resolvedRequestAspectRatio;
+    const finalResolvedRequest =
+      finalRequestAspectRatio === resolvedRequestAspectRatio
+        ? resolvedRequest
+        : selectedModel.resolveRequest({
+          referenceImageCount: incomingImages.length + 1,
+          resolution: selectedResolution.value,
+          aspectRatio: finalRequestAspectRatio,
+          extraParams: effectiveExtraParams,
+        });
 
     if (previewGridOnly) {
       const gridImageDataUrl = generateGridImageDataUrl(
-        resolvedRequestAspectRatio,
+        finalRequestAspectRatio,
         safeRows,
         safeCols,
         requestSize
@@ -1160,10 +1206,10 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
           resultKind: 'storyboardGenOutput',
           imageUrl: gridImageDataUrl,
           previewImageUrl: gridImageDataUrl,
-          aspectRatio: resolvedRequestAspectRatio,
+          aspectRatio: finalRequestAspectRatio,
           isGenerating: false,
           generationStartedAt: null,
-          requestAspectRatio: resolvedRequestAspectRatio,
+          requestAspectRatio: finalRequestAspectRatio,
         }
       );
       addEdge(id, previewNodeId);
@@ -1225,7 +1271,7 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
 
       // 生成网格图片作为最后一张参考图片
       const gridImageDataUrl = generateGridImageDataUrl(
-        resolvedRequestAspectRatio,
+        finalRequestAspectRatio,
         safeRows,
         safeCols,
         requestSize
@@ -1243,18 +1289,18 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
 
       const jobId = await canvasAiGateway.submitGenerateImageJob({
         prompt,
-        model: resolvedRequest.requestModel,
+        model: finalResolvedRequest.requestModel,
         size: requestSize,
-        aspectRatio: resolvedRequestAspectRatio,
+        aspectRatio: finalRequestAspectRatio,
         referenceImages: allReferenceImages,
         extraParams: effectiveExtraParams,
       });
       const generationDebugContext: GenerationDebugContext = {
         sourceType: 'storyboardGen',
         providerId: selectedModel.providerId,
-        requestModel: resolvedRequest.requestModel,
+        requestModel: finalResolvedRequest.requestModel,
         requestSize: requestSize,
-        requestAspectRatio: resolvedRequestAspectRatio,
+        requestAspectRatio: finalRequestAspectRatio,
         prompt,
         extraParams: effectiveExtraParams,
         referenceImageCount: allReferenceImages.length,
@@ -1284,7 +1330,7 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
         providerId: selectedModel.providerId,
         requestModel: requestResolution.requestModel,
         requestSize: requestResolution.requestSize ?? selectedResolution.value,
-        requestAspectRatio: resolvedRequestAspectRatio,
+        requestAspectRatio: finalRequestAspectRatio,
         prompt,
         extraParams: effectiveExtraParams,
         referenceImageCount: incomingImages.length + 1,
@@ -1751,9 +1797,22 @@ export const StoryboardGenNode = memo(({ id, data, selected, width, height }: St
           selectedAspectRatio={selectedAspectRatio}
           aspectRatioOptions={aspectRatioOptions}
           onModelChange={(modelId) => updateNodeData(id, { model: modelId })}
-          onResolutionChange={(resolution) =>
-            updateNodeData(id, { size: resolution as ImageSize })
-          }
+          onResolutionChange={(resolution) => {
+            if (selectedModel.id === KIE_GPT_IMAGE_2_MODEL_ID &&
+              isKieGptImage2SquareFourKCombination(selectedAspectRatio.value, resolution)
+            ) {
+              updateNodeData(id, {
+                size: resolution as ImageSize,
+                requestAspectRatio: KIE_GPT_IMAGE_2_SQUARE_FALLBACK_ASPECT_RATIO,
+              });
+              void showErrorDialog(
+                t('modelParams.kieSquare4kAdjustedDesc'),
+                t('modelParams.kieSquare4kAdjustedTitle')
+              );
+              return;
+            }
+            updateNodeData(id, { size: resolution as ImageSize });
+          }}
           unavailableResolutionValues={unavailableResolutionValues}
           onAspectRatioChange={(aspectRatio) =>
             updateNodeData(id, { requestAspectRatio: aspectRatio })

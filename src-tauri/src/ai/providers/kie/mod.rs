@@ -96,11 +96,18 @@ impl KieProvider {
     }
 
     fn max_reference_count_for_model(model: &str) -> usize {
-        if model == "nano-banana-pro" {
-            8
-        } else {
-            14
+        match model {
+            "nano-banana-pro" => 8,
+            _ => 14,
         }
+    }
+
+    fn uses_nano_image_input(model: &str) -> bool {
+        matches!(model, "nano-banana-2" | "nano-banana-pro")
+    }
+
+    fn uses_gpt_image_input_urls(model: &str) -> bool {
+        matches!(model, "gpt-image-2-image-to-image")
     }
 
     fn source_to_bytes(source: &str) -> Result<Vec<u8>, String> {
@@ -223,8 +230,7 @@ impl KieProvider {
         let body = serde_json::from_str::<Value>(&raw_response).map_err(|err| {
             AIError::Provider(format!(
                 "KIE file upload invalid JSON response: {}; raw={}",
-                err,
-                raw_response
+                err, raw_response
             ))
         })?;
         if body.get("success").and_then(|raw| raw.as_bool()) == Some(false)
@@ -239,7 +245,10 @@ impl KieProvider {
         }
 
         let uploaded_url = Self::extract_uploaded_file_url(&body).ok_or_else(|| {
-            AIError::Provider(format!("KIE file upload missing fileUrl, raw response: {}", body))
+            AIError::Provider(format!(
+                "KIE file upload missing fileUrl, raw response: {}",
+                body
+            ))
         })?;
 
         if !Self::is_http_url(&uploaded_url) {
@@ -276,7 +285,8 @@ impl KieProvider {
     ) -> Result<String, AIError> {
         if uploaded_images.iter().any(|url| !Self::is_http_url(url)) {
             return Err(AIError::InvalidRequest(
-                "KIE image_input contains non-http URL, upload step may have failed".to_string(),
+                "KIE uploaded input contains non-http URL, upload step may have failed"
+                    .to_string(),
             ));
         }
 
@@ -295,10 +305,15 @@ impl KieProvider {
         let mut input = json!({
             "prompt": request.prompt,
             "aspect_ratio": request.aspect_ratio,
-            "resolution": request.size,
-            "output_format": "png",
-            "image_input": uploaded_images
+            "resolution": request.size
         });
+        if Self::uses_nano_image_input(model) {
+            input["output_format"] = json!("png");
+            input["image_input"] = json!(uploaded_images);
+        }
+        if Self::uses_gpt_image_input_urls(model) {
+            input["input_urls"] = json!(uploaded_images);
+        }
         if model == "nano-banana-2" {
             input["google_search"] = json!(enable_web_search);
         }
@@ -329,8 +344,7 @@ impl KieProvider {
         let body = serde_json::from_str::<KieCreateTaskResponse>(&raw_response).map_err(|err| {
             AIError::Provider(format!(
                 "KIE createTask invalid JSON response: {}; raw={}",
-                err,
-                raw_response
+                err, raw_response
             ))
         })?;
         if body.code != 200 {
@@ -378,8 +392,7 @@ impl KieProvider {
         let body = serde_json::from_str::<KieTaskInfoResponse>(&raw_response).map_err(|err| {
             AIError::Provider(format!(
                 "KIE recordInfo invalid JSON response: {}; raw={}",
-                err,
-                raw_response
+                err, raw_response
             ))
         })?;
         if body.code != 200 {
@@ -387,7 +400,10 @@ impl KieProvider {
                 .message
                 .or(body.msg)
                 .unwrap_or_else(|| "unknown query error".to_string());
-            return Err(AIError::Provider(format!("KIE task query rejected: {}", message)));
+            return Err(AIError::Provider(format!(
+                "KIE task query rejected: {}",
+                message
+            )));
         }
 
         let data = body
@@ -406,21 +422,33 @@ impl KieProvider {
                 ))
             }
             Some("fail") => Ok(ProviderTaskPollResult::Failed(
-                data.fail_msg.unwrap_or_else(|| "KIE task failed".to_string()),
+                data.fail_msg
+                    .unwrap_or_else(|| "KIE task failed".to_string()),
             )),
             Some("waiting") | Some("queuing") | Some("generating") | None => {
                 Ok(ProviderTaskPollResult::Running)
             }
-            Some(other) => Err(AIError::Provider(format!("KIE unexpected task state: {}", other))),
+            Some(other) => Err(AIError::Provider(format!(
+                "KIE unexpected task state: {}",
+                other
+            ))),
         }
     }
 
-    async fn poll_task_until_complete(&self, api_key: &str, task_id: &str) -> Result<String, AIError> {
+    async fn poll_task_until_complete(
+        &self,
+        api_key: &str,
+        task_id: &str,
+    ) -> Result<String, AIError> {
         loop {
             match self.poll_task_once(api_key, task_id).await? {
-                ProviderTaskPollResult::Running => sleep(Duration::from_millis(POLL_INTERVAL_MS)).await,
+                ProviderTaskPollResult::Running => {
+                    sleep(Duration::from_millis(POLL_INTERVAL_MS)).await
+                }
                 ProviderTaskPollResult::Succeeded(url) => return Ok(url),
-                ProviderTaskPollResult::Failed(message) => return Err(AIError::TaskFailed(message)),
+                ProviderTaskPollResult::Failed(message) => {
+                    return Err(AIError::TaskFailed(message))
+                }
             }
         }
     }
@@ -441,7 +469,10 @@ impl AIProvider for KieProvider {
     fn supports_model(&self, model: &str) -> bool {
         matches!(
             Self::sanitize_model(model).as_str(),
-            "nano-banana-2" | "nano-banana-pro"
+            "nano-banana-2"
+                | "nano-banana-pro"
+                | "gpt-image-2-text-to-image"
+                | "gpt-image-2-image-to-image"
         )
     }
 
@@ -449,6 +480,8 @@ impl AIProvider for KieProvider {
         vec![
             "kie/nano-banana-2".to_string(),
             "kie/nano-banana-pro".to_string(),
+            "kie/gpt-image-2-text-to-image".to_string(),
+            "kie/gpt-image-2-image-to-image".to_string(),
         ]
     }
 
@@ -462,7 +495,10 @@ impl AIProvider for KieProvider {
         true
     }
 
-    async fn submit_task(&self, request: GenerateRequest) -> Result<ProviderTaskSubmission, AIError> {
+    async fn submit_task(
+        &self,
+        request: GenerateRequest,
+    ) -> Result<ProviderTaskSubmission, AIError> {
         let api_key = self
             .api_key
             .read()
@@ -486,7 +522,10 @@ impl AIProvider for KieProvider {
         }))
     }
 
-    async fn poll_task(&self, handle: ProviderTaskHandle) -> Result<ProviderTaskPollResult, AIError> {
+    async fn poll_task(
+        &self,
+        handle: ProviderTaskHandle,
+    ) -> Result<ProviderTaskPollResult, AIError> {
         let api_key = self
             .api_key
             .read()
@@ -509,7 +548,11 @@ impl AIProvider for KieProvider {
             model,
             request.size,
             request.aspect_ratio,
-            request.reference_images.as_ref().map(|refs| refs.len()).unwrap_or(0)
+            request
+                .reference_images
+                .as_ref()
+                .map(|refs| refs.len())
+                .unwrap_or(0)
         );
 
         let uploaded_images = self

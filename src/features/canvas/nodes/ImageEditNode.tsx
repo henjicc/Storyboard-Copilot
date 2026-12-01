@@ -55,6 +55,12 @@ import {
 } from '@/features/canvas/models';
 import { GRSAI_NANO_BANANA_PRO_MODEL_ID } from '@/features/canvas/models/image/grsai/nanoBananaPro';
 import { FAL_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/fal/nanoBanana2';
+import {
+  KIE_GPT_IMAGE_2_MODEL_ID,
+  KIE_GPT_IMAGE_2_SQUARE_FALLBACK_ASPECT_RATIO,
+  isKieGptImage2SquareFourKCombination,
+  normalizeKieGptImage2AutoAspectRatio,
+} from '@/features/canvas/models/image/kie/gptImage2';
 import { KIE_NANO_BANANA_2_MODEL_ID } from '@/features/canvas/models/image/kie/nanoBanana2';
 import {
   ZHENZHEN_GPT_IMAGE_2_MODEL_ID,
@@ -289,8 +295,13 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
 
   const selectedModel = useMemo(() => {
     const modelId = data.model ?? DEFAULT_IMAGE_MODEL_ID;
-    return getImageModel(modelId);
-  }, [data.model]);
+    return (
+      imageModels.find((model) => model.id === modelId) ??
+      imageModels.find((model) => model.id === DEFAULT_IMAGE_MODEL_ID) ??
+      imageModels[0] ??
+      getImageModel(DEFAULT_IMAGE_MODEL_ID)
+    );
+  }, [data.model, imageModels]);
   const gptImage2Routing = useMemo(
     () =>
       selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
@@ -323,8 +334,19 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
     () =>
       selectedModel.id === ZHENZHEN_GPT_IMAGE_2_MODEL_ID
         ? resolveZhenzhenGptImage2ResolutionOptions(zhenzhenGptImage2ApiKeys, apiKeys.zhenzhen)
-        : resolveImageModelResolutions(selectedModel, { extraParams: effectiveExtraParams }),
-    [apiKeys.zhenzhen, effectiveExtraParams, selectedModel, zhenzhenGptImage2ApiKeys]
+        : resolveImageModelResolutions(selectedModel, {
+          extraParams: effectiveExtraParams,
+          aspectRatio: data.requestAspectRatio,
+          referenceImageCount: incomingImages.length,
+        }),
+    [
+      apiKeys.zhenzhen,
+      data.requestAspectRatio,
+      effectiveExtraParams,
+      incomingImages.length,
+      selectedModel,
+      zhenzhenGptImage2ApiKeys,
+    ]
   );
   const unavailableResolutionValues = useMemo(
     () =>
@@ -352,18 +374,26 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
         return (
           resolutionOptions.find((item) => item.value === '1K') ??
           resolutionOptions[0] ??
-          resolveImageModelResolution(selectedModel, data.size, { extraParams: effectiveExtraParams })
+          resolveImageModelResolution(selectedModel, data.size, {
+            extraParams: effectiveExtraParams,
+            aspectRatio: data.requestAspectRatio,
+            referenceImageCount: incomingImages.length,
+          })
         );
       }
 
       return resolveImageModelResolution(selectedModel, data.size, {
         extraParams: effectiveExtraParams,
+        aspectRatio: data.requestAspectRatio,
+        referenceImageCount: incomingImages.length,
       });
     },
     [
       apiKeys.zhenzhen,
+      data.requestAspectRatio,
       data.size,
       effectiveExtraParams,
+      incomingImages.length,
       resolutionOptions,
       selectedModel,
       zhenzhenGptImage2ApiKeys,
@@ -615,15 +645,33 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
         } else {
           resolvedRequestAspectRatio = pickClosestAspectRatio(1, supportedAspectRatioValues);
         }
+
+        if (selectedModel.id === KIE_GPT_IMAGE_2_MODEL_ID) {
+          resolvedRequestAspectRatio = normalizeKieGptImage2AutoAspectRatio(
+            resolvedRequestAspectRatio
+          );
+        }
       }
 
-      const resolvedRequest = selectedModel.resolveRequest({
+      let resolvedRequest = selectedModel.resolveRequest({
         referenceImageCount: incomingImages.length,
         resolution: selectedResolution.value,
         aspectRatio: resolvedRequestAspectRatio,
         extraParams: effectiveExtraParams,
       });
       const requestSize = resolvedRequest.requestSize ?? selectedResolution.value;
+
+      if (selectedModel.id === KIE_GPT_IMAGE_2_MODEL_ID &&
+        isKieGptImage2SquareFourKCombination(resolvedRequestAspectRatio, requestSize)
+      ) {
+        resolvedRequestAspectRatio = KIE_GPT_IMAGE_2_SQUARE_FALLBACK_ASPECT_RATIO;
+        resolvedRequest = selectedModel.resolveRequest({
+          referenceImageCount: incomingImages.length,
+          resolution: selectedResolution.value,
+          aspectRatio: resolvedRequestAspectRatio,
+          extraParams: effectiveExtraParams,
+        });
+      }
 
       const jobId = await canvasAiGateway.submitGenerateImageJob({
         prompt,
@@ -935,6 +983,19 @@ export const ImageEditNode = memo(({ id, data, selected, width, height }: ImageE
             updateNodeData(id, { model: modelId });
           }}
           onResolutionChange={(resolution) => {
+            if (selectedModel.id === KIE_GPT_IMAGE_2_MODEL_ID &&
+              isKieGptImage2SquareFourKCombination(selectedAspectRatio.value, resolution)
+            ) {
+              updateNodeData(id, {
+                size: resolution as ImageSize,
+                requestAspectRatio: KIE_GPT_IMAGE_2_SQUARE_FALLBACK_ASPECT_RATIO,
+              });
+              void showErrorDialog(
+                t('modelParams.kieSquare4kAdjustedDesc'),
+                t('modelParams.kieSquare4kAdjustedTitle')
+              );
+              return;
+            }
             updateNodeData(id, { size: resolution as ImageSize });
           }
           }
